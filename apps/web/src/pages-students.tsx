@@ -200,15 +200,17 @@ function Changes({ student: s, reload }: { student: FullStudent; reload: () => P
   );
 }
 
+interface PreviousResult { id: string; school: string; year: number; exam: string; result: string; subjects: string; proof: string; addedBy: string }
+
 function Progress({ id }: { id: string }) {
   const can = useCan();
   const structure = useStructure();
-  const from = useLoad<{ whole: boolean; terms: ProgressTerm[]; activities: { id: string; term: string; name: string; role: string; achievement: string }[] }>(`/students/${id}/progress`);
+  const from = useLoad<{ whole: boolean; terms: ProgressTerm[]; activities: { id: string; term: string; name: string; role: string; achievement: string }[]; previous: PreviousResult[] }>(`/students/${id}/progress`);
   const [subject, setSubject] = useState('');
   const terms = structure.data?.years.flatMap((y) => y.terms.map((t) => ({ id: t.id, name: `Term ${t.number} ${y.year}` }))) ?? [];
   return (
     <Loaded from={from}>
-      {({ whole, terms: rows, activities }) => {
+      {({ whole, terms: rows, activities, previous }) => {
         const subjects = [...new Set(rows.flatMap((r) => r.subjects.map((x) => x.subject)))].sort();
         return (
           <>
@@ -220,6 +222,32 @@ function Progress({ id }: { id: string }) {
                 </>
               )}
             </Panel>
+            {whole && (previous.length > 0 || can('previous.write')) && (
+              <Panel title="Results from a previous school">
+                <p className="text-sm text-slate-600">Copied from that school's documents. They are not part of the graph or the averages, because each school sets and grades its own exams.</p>
+                <Table head={['Exam', 'Result', 'Copied from', '']} empty="None recorded." rows={previous.map((p) => ({ key: p.id, cells: [
+                  <span>{p.exam}, {p.year}<span className="block text-sm text-slate-600">{p.school}</span></span>,
+                  <span>{p.result}{p.subjects && <span className="block whitespace-pre-line text-sm text-slate-600">{p.subjects}</span>}</span>,
+                  <span>{p.proof}<span className="block text-sm text-slate-600">Added by {p.addedBy}</span></span>,
+                  can('previous.write') && <ActionButton confirm={`Remove ${p.exam}, ${p.year}?`} onAct={async () => { await api(`/previous-results/${p.id}`, 'DELETE'); await from.reload(); }}>Remove</ActionButton>,
+                ] }))} />
+                {can('previous.write') && (
+                  <details>
+                    <summary className="link cursor-pointer">Add a previous result</summary>
+                    <ActionForm className="mt-3 space-y-4" submit="Add result" onSend={async (v) => { await api(`/students/${id}/previous-results`, 'POST', v); await from.reload(); }}>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <Field label="School"><input name="school" className="field" maxLength={100} required /></Field>
+                        <Field label="Year"><input name="year" type="number" min={2000} max={todayInNairobi().slice(0, 4)} className="field" required /></Field>
+                        <Field label="Exam"><input name="exam" className="field" maxLength={100} placeholder="Term 2 end of term" required /></Field>
+                        <Field label="Overall result"><input name="result" className="field" maxLength={100} placeholder="62%, B-" required /></Field>
+                        <Field label="Subjects, one on each line"><textarea name="subjects" rows={4} maxLength={1000} className="field" placeholder={'English 64%\nMathematics 58%'} /></Field>
+                        <Field label="Document you copied it from"><input name="proof" className="field" maxLength={100} placeholder="Stamped report card" required /></Field>
+                      </div>
+                    </ActionForm>
+                  </details>
+                )}
+              </Panel>
+            )}
             {whole && (
               <Panel title="Co-curricular activities">
                 <Table head={['Term', 'Activity', 'Role', 'Achievement', '']} rows={activities.map((a) => ({ key: a.id, cells: [a.term, a.name, a.role || '–', a.achievement || '–', can('activity.write') && <ActionButton confirm={`Remove ${a.name}?`} onAct={async () => { await api(`/activities/${a.id}`, 'DELETE'); await from.reload(); }}>Remove</ActionButton>] }))} empty="None recorded." />
