@@ -139,6 +139,8 @@ If a family can't pay, a teacher, the librarian or the clearance office asks for
 
 A student's page shows their results as a graph since admission, with their activities, books and charges.
 
+If a student transferred in, the class teacher or the principal can type in **Results from a previous school** on the same page, naming the document they were copied from. These are notes: they never change the graph, the averages or the report card.
+
 ### Clearance and certificates
 
 The clearance office opens clearance for a whole stream, or for one student who leaves early. Each student then has a checklist that is worked out from the records:
