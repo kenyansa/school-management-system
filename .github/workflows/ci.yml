@@ -7,7 +7,8 @@ permissions:
   contents: read
 jobs:
   check:
-    runs-on: ubuntu-latest
+    # Comes with PostgreSQL 16 programs, the same version as the server below. Backups need both to match.
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     services:
       postgres:
