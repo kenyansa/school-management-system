@@ -18,6 +18,7 @@ export const permissions = {
   'student.write': { admin: 'school' },
   'structure.read': { teacher: 'school', class_teacher: 'school', head: 'school', librarian: 'school', finance: 'school', clearance: 'school', principal: 'school', admin: 'school' },
   'structure.write': { admin: 'school' },
+  'standin.manage': { principal: 'school', admin: 'school' },
   'item.manage': { head: 'department', librarian: 'library' },
   'textbook.lend': { teacher: 'groups', head: 'department' },
   'library.lend': { librarian: 'library' },

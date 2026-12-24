@@ -94,6 +94,10 @@ export const itemKinds = ['library', 'textbook'] as const;
 export const titleInput = z
   .object({ kind: z.enum(itemKinds), name: text(200), author: optionalText(120), isbn: optionalText(20), subjectId: id.nullish(), price: z.number().int().min(1).max(200_000).nullish() })
   .refine((t) => t.kind === 'library' || t.subjectId, { path: ['subjectId'], message: 'Choose a subject' });
+export const standInInput = z
+  .object({ classId: id, userId: id, from: day, to: day })
+  .refine((s) => s.from <= s.to, { path: ['to'], message: 'The last day is before the first' })
+  .refine((s) => Date.parse(s.to) - Date.parse(s.from) <= 180 * 86_400_000, { path: ['to'], message: 'Longer than 180 days. Change the class teacher instead' });
 export const conditions = ['new', 'good', 'worn', 'damaged'] as const;
 const copyNumber = z.string().trim().toUpperCase().regex(/^[A-Z0-9/-]{1,30}$/);
 export const copiesInput = z.object({ count: z.number().int().min(1).max(500), condition: z.enum(conditions).default('new') });
