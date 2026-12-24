@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { absenceLetters as letters, readPastedMarks, type PastedMark, type PastedMarks } from '@school/shared';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { api, useLoad } from './api.ts';
 import { useCan, useStructure } from './session.tsx';
@@ -89,8 +90,16 @@ interface Cell { score: number | null; absence: string | null }
 interface Sheet { group: { name: string }; state: string; returnNote: string | null; canEdit: boolean; canApprove: boolean; parts: { id: string; name: string; weight: number; maxMark: number }[]; students: { id: string; name: string; admissionNo: string; remark: string; marks: Record<string, Cell> }[] }
 export function MarksPage() {
   const { id, groupId } = useParams();
-  const from = useLoad<Sheet>(`/exams/${id}/sheets/${groupId}`);
-  const post = async (path: string, body?: object) => { await api(`/exams/${id}/sheets/${groupId}/${path}`, 'POST', body); await from.reload(); };
+  const path = `/exams/${id}/sheets/${groupId}`;
+  const from = useLoad<Sheet>(path);
+  // A new version makes a row show what was pasted. Other rows keep what is being typed in them.
+  const [versions, setVersions] = useState<Record<string, number>>({});
+  const savePasted = async (marks: PastedMark[]) => {
+    await api(path, 'PUT', { marks, remarks: [] });
+    await from.reload();
+    setVersions((v) => ({ ...v, ...Object.fromEntries(marks.map((m) => [m.studentId, (v[m.studentId] ?? 0) + 1])) }));
+  };
+  const post = async (action: string, body?: object) => { await api(`${path}/${action}`, 'POST', body); await from.reload(); };
   return (
     <Loaded from={from}>
       {(s) => (
@@ -100,10 +109,11 @@ export function MarksPage() {
             <div className="relative overflow-x-auto">
               <table className="w-full text-left">
                 <thead><tr className="border-b border-slate-300 text-sm text-slate-600"><th className="px-2 py-2">Student</th>{s.parts.map((p) => <th key={p.id} className="px-2 py-2">{p.name}<span className="block font-normal">out of {p.maxMark}, {p.weight}%</span></th>)}<th className="px-2 py-2">Remark</th><th className="px-2 py-2"><span className="sr-only">Saved</span></th></tr></thead>
-                <tbody>{s.students.map((x) => <MarkRow key={x.id} student={x} sheet={s} path={`/exams/${id}/sheets/${groupId}`} />)}</tbody>
+                <tbody>{s.students.map((x) => <MarkRow key={`${x.id}:${versions[x.id] ?? 0}`} student={x} sheet={s} path={path} />)}</tbody>
               </table>
             </div>
           </Panel>
+          {s.canEdit && <PasteMarks parts={s.parts} load={() => api<Sheet>(path)} save={savePasted} />}
           {s.canEdit && <ActionButton quiet={false} confirm="Submit these marks for approval? You can't change them after that." onAct={() => post('submit')}>Submit for approval</ActionButton>}
           {s.canApprove && (
             <Panel title="Your decision">
@@ -117,7 +127,6 @@ export function MarksPage() {
   );
 }
 
-const letters: Record<string, string> = { A: 'unexcused', E: 'excused', N: 'not_taking' };
 const show = (cell?: Cell) => (cell?.absence ? Object.keys(letters).find((k) => letters[k] === cell.absence)! : (cell?.score?.toString() ?? ''));
 function MarkRow({ student: x, sheet, path }: { student: Sheet['students'][number]; sheet: Sheet; path: string }) {
   const start = { ...Object.fromEntries(sheet.parts.map((p) => [p.id, show(x.marks[p.id])])), remark: x.remark };
@@ -150,6 +159,50 @@ function MarkRow({ student: x, sheet, path }: { student: Sheet['students'][numbe
       <td className="px-2 py-1.5"><input data-column="remark" aria-label={`Remark, ${x.name}`} className="field min-w-44" maxLength={120} disabled={!sheet.canEdit} value={values.remark} onKeyDown={(e) => down(e, 'remark')} onChange={(e) => setValues({ ...values, remark: e.target.value })} /></td>
       <td className="px-2 py-1.5 text-sm whitespace-nowrap" aria-live="polite">{wrong.length ? <span className="text-red-800">Check the mark</span> : state === 'failed' ? <button className="link text-red-800" onClick={() => void save()}>Not saved. Try again</button> : state === 'saving' ? 'Saving' : dirty ? 'Not saved yet' : sheet.canEdit && Object.values(saved).some(Boolean) ? 'Saved' : ''}</td>
     </tr>
+  );
+}
+
+interface Preview extends PastedMarks { changes: string[] }
+function PasteMarks({ parts, load, save }: { parts: Sheet['parts']; load: () => Promise<Sheet>; save: (marks: PastedMark[]) => Promise<void> }) {
+  const [text, setText] = useState('');
+  const [preview, setPreview] = useState<Preview>();
+  const [done, setDone] = useState('');
+  async function check() {
+    setDone('');
+    // Compare with what is saved now, not with what this page first loaded.
+    const { students } = await load();
+    const read = readPastedMarks(text, parts, students);
+    const changes = read.marks.flatMap((m) => {
+      const student = students.find((s) => s.id === m.studentId)!;
+      const before = show(student.marks[m.partId]);
+      const after = show(m);
+      return before && before !== after ? [`${student.name}, ${parts.find((p) => p.id === m.partId)!.name}: ${before} becomes ${after}`] : [];
+    });
+    setPreview({ ...read, changes });
+  }
+  const people = new Set(preview?.marks.map((m) => m.studentId)).size;
+  return (
+    <Panel>
+      <details>
+        <summary className="link cursor-pointer">Paste marks from a spreadsheet</summary>
+        <div className="mt-4 space-y-4">
+          <p className="text-slate-600">In Excel or Google Sheets, copy the admission numbers and marks, with their headings if you can: <strong>{['Admission no.', ...parts.map((p) => p.name)].join(', ')}</strong>. Other columns are skipped. A, E and N work here too, and an empty cell leaves the mark as it is.</p>
+          <Field label="Pasted cells"><textarea rows={6} className="field font-mono text-sm" value={text} onChange={(e) => { setText(e.target.value); setPreview(undefined); setDone(''); }} /></Field>
+          <ActionButton disabled={!text.trim()} onAct={check}>Check</ActionButton>
+          {preview && preview.problems.length > 0 && <Alert><p>Nothing has been saved. Correct these in your spreadsheet and paste again.</p><ul className="list-disc pl-5">{preview.problems.map((p, i) => <li key={i}>{p}</li>)}</ul></Alert>}
+          {preview && preview.problems.length === 0 && (
+            <div className="space-y-3">
+              <p><strong>{preview.marks.length} marks for {people} {people === 1 ? 'student' : 'students'}.</strong> Nothing is saved yet.</p>
+              {preview.changes.length > 0 && <div><p className="font-semibold">These marks will change:</p><ul className="list-disc pl-5">{preview.changes.map((c) => <li key={c}>{c}</li>)}</ul></div>}
+              {preview.missing.length > 0 && <p>Not in what you pasted: {preview.missing.join(', ')}.</p>}
+              {preview.ignored.length > 0 && <p className="text-slate-600">Columns skipped: {preview.ignored.join(', ')}.</p>}
+              <ActionButton quiet={false} onAct={async () => { await save(preview.marks); setDone(`${preview.marks.length} marks saved.`); setText(''); setPreview(undefined); }}>Save these marks</ActionButton>
+            </div>
+          )}
+          {done && <Alert good>{done}</Alert>}
+        </div>
+      </details>
+    </Panel>
   );
 }
 
