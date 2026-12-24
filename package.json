@@ -2,8 +2,13 @@
   "name": "school-management",
   "private": true,
   "type": "module",
-  "workspaces": ["packages/*", "apps/*"],
-  "engines": { "node": "24.x" },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "dev": "concurrently -k -n api,web \"npm run dev -w @school/api\" \"npm run dev -w @school/web\"",
     "db:up": "node scripts/db.ts up",
@@ -14,11 +19,13 @@
     "backup": "npm run backup -w @school/api",
     "backup:check": "npm run backup:check -w @school/api",
     "restore": "npm run restore -w @school/api --",
-    "typecheck": "npm run typecheck --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p e2e",
     "test": "npm run test --workspaces --if-present",
+    "test:browser": "playwright test",
     "build": "npm run build -w @school/web"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "concurrently": "^10.1.0",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2"

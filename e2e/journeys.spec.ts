@@ -1,0 +1,130 @@
+import { expect, test } from '@playwright/test';
+import { sql } from './database.ts';
+import { as, isPdf, row } from './people.ts';
+
+test('comments are written, results are published and report cards are printed', async ({ browser }) => {
+  const principal = await as(browser, 'principal');
+  await principal.goto('/exams');
+  await principal.getByRole('link', { name: /^Grade 11, Term 3/ }).first().click();
+  await principal.getByRole('button', { name: 'Publish' }).click();
+  await expect(principal.getByRole('alert')).toContainText("No class teacher's comment");
+
+  for (const [who, klass] of [['achieng', 'Grade 11 East'], ['otieno', 'Grade 11 West']] as const) {
+    const teacher = await as(browser, who);
+    await teacher.goto(principal.url());
+    await row(teacher, 'Print report cards').filter({ hasText: klass }).getByRole('link', { name: 'Comments' }).click();
+    for (let i = 0; i < 3; i++) {
+      await expect(teacher.getByText(`${i} of 3 ready`)).toBeVisible();
+      await teacher.getByLabel('Your comment').nth(i).fill('A steady term. Keep asking questions.');
+      await teacher.getByRole('button', { name: 'Ready', exact: true }).nth(i).click();
+    }
+    await expect(teacher.getByText('3 of 3 ready')).toBeVisible();
+  }
+
+  await principal.getByRole('button', { name: 'Publish' }).click();
+  await expect(principal.getByText('Published', { exact: true })).toBeVisible();
+  await expect(principal.getByRole('button', { name: 'Publish' })).toHaveCount(0);
+  const teacher = await as(browser, 'achieng');
+  await teacher.goto(principal.url());
+  expect(await isPdf(teacher, 'Print report cards')).toBe(true);
+});
+
+test('a textbook is taken back, given out again and lost', async ({ browser }) => {
+  const teacher = await as(browser, 'achieng');
+  await teacher.goto('/textbooks');
+  await teacher.getByRole('link', { name: 'Grade 11 East English' }).first().click();
+  await expect(teacher.getByRole('heading', { name: 'Grade 11 East English: books' })).toBeVisible();
+  const student = teacher.getByRole('row').nth(1);
+  const name = await student.getByRole('link').innerText();
+  const number = /ENG-\d+/.exec(await student.innerText())![0];
+
+  await teacher.getByLabel('Copy number', { exact: true }).last().fill(number);
+  await teacher.getByRole('button', { name: 'Return', exact: true }).click();
+  await expect(teacher.getByText(`returned for ${name}`)).toBeVisible();
+
+  await teacher.getByLabel(`Copy number for ${name}`).fill('ENG-9999');
+  await teacher.getByRole('button', { name: 'Give out 1 book' }).click();
+  await expect(teacher.getByText('There is no copy of this title with that number')).toBeVisible();
+  await teacher.getByLabel(`Copy number for ${name}`).fill(number);
+  await teacher.getByRole('button', { name: 'Give out 1 book' }).click();
+  await expect(student).toContainText(number);
+  expect(await isPdf(teacher, 'Print list to sign')).toBe(true);
+
+  await student.getByRole('button', { name: 'Lost' }).click();
+  await expect(student).not.toContainText(number);
+  await teacher.goto('/charges');
+  await expect(row(teacher, number)).toContainText(name);
+});
+
+const owe = (studentId: string, copy: string, amount: number) =>
+  sql(`insert into charges (id, student_id, loan_id, kind, description, amount) select gen_random_uuid(), student_id, id, kind, 'Lost: Atlas (${copy})', ${amount} from loans where student_id = '${studentId}' limit 1`);
+
+test('a payment typed in by hand counts once a second person confirms it', async ({ browser }) => {
+  owe(sql(`select id from students where status = 'active' order by admission_no desc limit 1`), 'LIB-0777', 850);
+  const finance = await as(browser, 'finance');
+  await finance.goto('/charges');
+  await row(finance, 'LIB-0777').getByRole('checkbox').check();
+  await finance.getByLabel('Or: M-Pesa code of a payment already made').fill('TLO7ABC123');
+  await finance.getByRole('button', { name: 'Record by hand' }).click();
+  await expect(row(finance, 'LIB-0777')).toContainText('Payment waiting');
+  await finance.goto('/payments');
+  await expect(row(finance, 'TLO7ABC123')).toContainText('To be confirmed');
+  await expect(finance.getByRole('button', { name: 'Confirm' })).toHaveCount(0);
+
+  const principal = await as(browser, 'principal');
+  await principal.goto('/payments');
+  await row(principal, 'TLO7ABC123').getByRole('button', { name: 'Confirm' }).click();
+  await expect(row(principal, 'TLO7ABC123')).toContainText('Paid');
+  expect(await isPdf(principal, 'Receipt')).toBe(true);
+  await finance.goto('/charges');
+  await expect(finance.getByRole('heading', { name: 'Charges' })).toBeVisible();
+  await expect(row(finance, 'LIB-0777')).toHaveCount(0);
+});
+
+/** A Grade 12 student with every recorded book returned and nothing owed. */
+function leaver(place: number) {
+  const id = sql(`select c.student_id from clearances c join students s on s.id = c.student_id order by s.admission_no offset ${place} limit 1`);
+  sql(`update copies set state = 'available' where id in (select copy_id from loans where student_id = '${id}' and closed_on is null)`);
+  sql(`update loans set closed_on = current_date, outcome = 'returned' where student_id = '${id}'`);
+  sql(`update charges set status = 'cancelled' where student_id = '${id}'`);
+  const [name, admissionNo] = sql(`select name, admission_no from students where id = '${id}'`).split('|');
+  return { id, name: name!, admissionNo: admissionNo! };
+}
+
+test('a student is cleared by the teacher and then the office', async ({ browser }) => {
+  const student = leaver(0);
+  const teacher = await as(browser, 'nafula');
+  await teacher.goto(`/clearances/${student.id}`);
+  await expect(row(teacher, 'History')).toContainText('No book was ever recorded');
+  await teacher.getByRole('button', { name: 'Nothing is owed' }).click();
+  await expect(row(teacher, 'History')).toContainText('Checked by Esther Nafula');
+
+  const office = await as(browser, 'clearance');
+  await office.goto(`/clearances/${student.id}`);
+  for (const item of ['School fees', 'Boarding', 'Games kit', 'School identity card']) {
+    await row(office, item).getByRole('button', { name: 'Mark as settled' }).click();
+    await expect(row(office, item).getByRole('button', { name: 'Undo' })).toBeVisible();
+  }
+  await office.getByRole('button', { name: 'Clear this student' }).click();
+  await expect(office.getByText(/^Cleared by Clara Clearance/)).toBeVisible();
+  expect(await isPdf(office, 'Print clearance letter')).toBe(true);
+});
+
+test('a student who owes money still collects the certificate, and the debt stays on the list', async ({ browser }) => {
+  const student = leaver(1);
+  owe(student.id, 'LIB-0888', 900);
+  const office = await as(browser, 'clearance');
+  await office.goto('/certificates');
+  await office.getByLabel('Admission number').fill(student.admissionNo);
+  await office.getByLabel('Certificate number').fill('KCSE-55501');
+  await office.getByRole('button', { name: 'Record', exact: true }).click();
+  const certificate = row(office, 'KCSE-55501');
+  await certificate.getByText('Hand over (owes').click();
+  await certificate.getByLabel('Identity document seen').fill('National ID');
+  await certificate.getByLabel('What was agreed').fill('Will pay after the harvest');
+  await certificate.getByRole('button', { name: 'Record collection' }).click();
+  await expect(certificate).toContainText(`by ${student.name}`);
+  await office.goto('/debts');
+  await expect(row(office, 'LIB-0888')).toContainText('Financial difficulty');
+  await expect(row(office, 'LIB-0888')).toContainText('Will pay after the harvest');
+});
