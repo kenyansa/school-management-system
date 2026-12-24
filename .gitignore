@@ -1,0 +1,11 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+apps/api/src/generated/
+var/
+test-results/
+*.log
+*.dump

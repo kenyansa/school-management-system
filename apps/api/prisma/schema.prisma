@@ -1,0 +1,94 @@
+// Money is whole Kenyan shillings. Dates without a time are Nairobi calendar days.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Teacher, class teacher and head of department are not roles: they follow from who teaches what.
+enum Role {
+  admin
+  principal
+  librarian
+  finance
+  clearance
+}
+
+/// A member of staff. Someone without a password is on the staff list but has never signed in.
+model User {
+  id            String         @id @default(uuid()) @db.Uuid
+  name          String
+  email         String         @unique
+  roles         Role[]
+  passwordHash  String?        @map("password_hash")
+  disabledAt    DateTime?      @map("disabled_at") @db.Timestamptz
+  /// Unconfirmed until totpEnabledAt is set.
+  totpSecret    String?        @map("totp_secret")
+  totpEnabledAt DateTime?      @map("totp_enabled_at") @db.Timestamptz
+  /// Time step of the last code used, so no code works twice.
+  totpLastStep  Int            @default(0) @map("totp_last_step")
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  recoveryCodes RecoveryCode[]
+  sessions      Session[]
+  passwordLinks PasswordLink[]
+
+  @@map("users")
+}
+
+model RecoveryCode {
+  codeHash String @id @map("code_hash")
+  userId   String @map("user_id") @db.Uuid
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("recovery_codes")
+}
+
+enum LinkKind {
+  invite
+  reset
+}
+
+/// Lets someone choose a password once. Deleted when used.
+model PasswordLink {
+  tokenHash String   @id @map("token_hash")
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      LinkKind
+  expiresAt DateTime @map("expires_at") @db.Timestamptz
+
+  @@index([userId])
+  @@map("password_links")
+}
+
+model Session {
+  tokenHash String   @id @map("token_hash")
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// True once a second factor was given.
+  verified  Boolean  @default(false)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+/// Who changed what. A database trigger refuses changes and deletions.
+model AuditLog {
+  id       String   @id @default(uuid()) @db.Uuid
+  at       DateTime @default(now()) @db.Timestamptz
+  /// Kept as text, so an entry still reads correctly if the person's record changes.
+  actor    String
+  action   String
+  entity   String
+  entityId String?  @map("entity_id")
+  details  Json?
+
+  @@index([at])
+  @@index([entity, entityId])
+  @@map("audit_log")
+}
