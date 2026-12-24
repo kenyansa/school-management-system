@@ -2,7 +2,7 @@ import { verify } from '@node-rs/argon2';
 import type { RequestHandler } from 'express';
 import { loginInput, needsTwoFactor, permissions, type Me, type Permission } from '@school/shared';
 import { config, isProduction } from '../lib/config.ts';
-import { db } from '../lib/db.ts';
+import { db, toDate, today } from '../lib/db.ts';
 import { ApiError } from '../lib/errors.ts';
 import { hashPassword } from '../lib/hash.ts';
 import { limitTo } from '../lib/rate-limit.ts';
@@ -22,7 +22,8 @@ export async function loadActor(user: Pick<Actor, 'id' | 'name' | 'email' | 'rol
   const inUse = { OR: [{ year: { current: true } }, { final: true }] };
   const [groups, classes, departments] = await Promise.all([
     db.teachingGroup.findMany({ where: { teacherId: user.id, stream: inUse }, select: { id: true, subjectId: true } }),
-    db.schoolClass.findMany({ where: { classTeacherId: user.id, stream: inUse }, select: { id: true } }),
+    // Their own class, and any they are standing in for today.
+    db.schoolClass.findMany({ where: { stream: inUse, OR: [{ classTeacherId: user.id }, { standIns: { some: { userId: user.id, endedAt: null, from: { lte: toDate(today()) }, to: { gte: toDate(today()) } } } }] }, select: { id: true } }),
     db.department.findMany({ where: { headId: user.id }, select: { id: true } }),
   ]);
   const held: Actor['held'] = [...user.roles];

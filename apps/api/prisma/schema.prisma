@@ -39,6 +39,7 @@ model User {
   groups        TeachingGroup[]
   heads         Department[]
   savedComments SavedComment[]
+  standIns      StandIn[]
 
   @@map("users")
 }
@@ -168,9 +169,29 @@ model SchoolClass {
   classTeacher   User?             @relation(fields: [classTeacherId], references: [id])
   members        ClassMembership[]
   groups         TeachingGroup[]
+  standIns       StandIn[]
 
   @@unique([streamId, name])
   @@map("classes")
+}
+
+/// Someone who does the class teacher's work between two days, both included.
+model StandIn {
+  id        String      @id @default(uuid()) @db.Uuid
+  classId   String      @map("class_id") @db.Uuid
+  class     SchoolClass @relation(fields: [classId], references: [id])
+  userId    String      @map("user_id") @db.Uuid
+  user      User        @relation(fields: [userId], references: [id])
+  from      DateTime    @db.Date
+  to        DateTime    @db.Date
+  /// Set when it was stopped before the last day.
+  endedAt   DateTime?   @map("ended_at") @db.Timestamptz
+  namedBy   String      @map("named_by")
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([userId])
+  @@index([classId])
+  @@map("stand_ins")
 }
 
 model Department {

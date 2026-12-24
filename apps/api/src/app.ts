@@ -14,6 +14,7 @@ import { itemRoutes } from './modules/items.ts';
 import { paymentRoutes } from './modules/payments.ts';
 import { schoolRoutes } from './modules/school.ts';
 import { staffRoutes } from './modules/staff.ts';
+import { standInRoutes } from './modules/stand-ins.ts';
 import { studentRoutes } from './modules/students.ts';
 import { twoFactorRoutes } from './modules/two-factor.ts';
 
@@ -23,7 +24,7 @@ const health = route('get', '/health', { access: 'public' }, async () => {
 });
 
 /** Every route of the API. The tests read this list, so a new route is checked automatically. */
-export const allRoutes = (): Route[] => [health, ...authRoutes(), ...passwordRoutes(), ...twoFactorRoutes, ...staffRoutes, ...schoolRoutes, ...studentRoutes, ...itemRoutes, ...examRoutes, ...commentRoutes, ...paymentRoutes(), ...clearanceRoutes];
+export const allRoutes = (): Route[] => [health, ...authRoutes(), ...passwordRoutes(), ...twoFactorRoutes, ...staffRoutes, ...schoolRoutes, ...studentRoutes, ...itemRoutes, ...examRoutes, ...commentRoutes, ...standInRoutes, ...paymentRoutes(), ...clearanceRoutes];
 
 /** Builds a fresh app, with its own rate-limit counters. */
 export function createApp() {

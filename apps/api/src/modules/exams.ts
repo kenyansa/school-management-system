@@ -101,7 +101,7 @@ export const examRoutes = [
       scheme: { id: exam.schemeId, name: exam.scheme.name, version: exam.scheme.version },
       commentsDue: exam.commentsDue && toDay(exam.commentsDue),
       parts: exam.parts.map((p) => ({ id: p.id, name: p.name, weight: p.weight, maxMark: p.maxMark })),
-      classes: classes.map((c) => ({ id: c.id, name: classLabel(c), mine: c.classTeacherId === actor.id })),
+      classes: classes.map((c) => ({ id: c.id, name: classLabel(c), mine: actor.classIds.includes(c.id) })),
       sheets: groups.map((g) => ({ groupId: g.id, name: g.name, subject: g.subject.name, teacher: g.teacher?.name ?? null, size: g._count.members, state: g.sheets[0]?.state ?? 'open', returnNote: g.sheets[0]?.returnNote ?? null })),
     };
   }),
