@@ -1,4 +1,4 @@
-import { Banknote, BookOpen, ClipboardCheck, GraduationCap, HandCoins, Home, Library, LogOut, Menu, ScrollText, Settings, SlidersHorizontal, TicketCheck, Users, UsersRound, Wallet, type LucideIcon } from 'lucide-react';
+import { Banknote, BookOpen, ClipboardCheck, GraduationCap, HandCoins, Home, Library, LogOut, Menu, ScrollText, Settings, SlidersHorizontal, TicketCheck, UserRoundCheck, Users, UsersRound, Wallet, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router';
 import type { Me, Permission } from '@school/shared';
@@ -10,6 +10,7 @@ import { CertificatesPage, ClearancePage, ClearancesPage } from './pages-clearan
 import { SavedCommentsPage } from './pages-comments.tsx';
 import { CommentsPage, ExamPage, ExamsPage, MarksPage, ResultsPage } from './pages-exams.tsx';
 import { ChargesPage, DebtsPage, PaymentsPage, WaiversPage } from './pages-money.tsx';
+import { StandInsPage } from './pages-stand-ins.tsx';
 import { AuditPage, GradingPage, SettingsPage, SetupPage, StaffPage } from './pages-school.tsx';
 import { ImportPage, NewStudentPage, StudentPage, StudentsPage } from './pages-students.tsx';
 import { MeContext, useCan, useMe, useStructure } from './session.tsx';
@@ -27,6 +28,7 @@ const links: { to: string; icon: LucideIcon; label: string; about: string; any: 
   { to: '/debts', icon: HandCoins, label: 'Money owed', about: 'Who to follow up, and what was agreed', any: ['payment.record', 'clearance.office', 'waiver.approve'] },
   { to: '/clearances', icon: ClipboardCheck, label: 'Clearance', about: 'Clear students who are leaving', any: ['clearance.read'] },
   { to: '/setup', icon: UsersRound, label: 'School setup', about: 'Years, classes, subjects and who teaches what', any: ['structure.write'] },
+  { to: '/stand-ins', icon: UserRoundCheck, label: 'Stand-ins', about: "Name someone to cover for a class teacher who is away", any: ['standin.manage'] },
   { to: '/staff', icon: Users, label: 'Staff', about: 'Invite people and give them roles', any: ['user.manage'] },
   { to: '/grading', icon: SlidersHorizontal, label: 'Grading', about: 'Letters, CBC levels or your own', any: ['grading.manage'] },
   { to: '/settings', icon: Settings, label: 'Settings', about: 'School details, lending rules and clearance items', any: ['settings.manage'] },
@@ -93,6 +95,7 @@ function Shell({ onLogout }: { onLogout: () => Promise<void> }) {
           <Route path="clearances/:id" element={<ClearancePage />} />
           <Route path="certificates" element={<CertificatesPage />} />
           <Route path="setup" element={<SetupPage />} />
+          <Route path="stand-ins" element={<StandInsPage />} />
           <Route path="staff" element={<StaffPage />} />
           <Route path="grading" element={<GradingPage />} />
           <Route path="settings" element={<SettingsPage />} />
