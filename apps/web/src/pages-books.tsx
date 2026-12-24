@@ -103,7 +103,7 @@ export function TitlesPage() {
   const can = useCan();
   const from = useLoad<TitleRow[]>('/titles');
   const structure = useStructure();
-  const [made, setMade] = useState('');
+  const [made, setMade] = useState<{ text: string; labels: string }>();
   return (
     <Page title="Books and items" intro="Every title the school lends, with its copies and replacement price. Dictionaries and calculators belong here too.">
       {can('item.manage') && (
@@ -120,15 +120,16 @@ export function TitlesPage() {
         </Panel>
       )}
       <Panel title="Titles">
-        {made && <Alert good>{made}</Alert>}
+        {made && <Alert good>{made.text} <a className="underline" target="_blank" rel="noreferrer" href={made.labels}>Print these labels</a></Alert>}
         <Loaded from={from}>
           {(titles) => <Table head={['Title', 'Price', 'Available', 'On loan', 'Lost', '']} rows={titles.map((t) => ({ key: t.id, cells: [
             <span>{t.name}<span className="block text-sm text-slate-600">{t.subject ?? words(t.kind)}{t.author && ` · ${t.author}`}</span></span>,
             t.price ? formatKes(t.price) : <Badge value="failed" label="No price" />, t.copies.available ?? 0, t.copies.on_loan ?? 0, t.copies.lost ?? 0,
             t.canEdit && (
               <details><summary className="link cursor-pointer">Change</summary>
-                <ActionForm className="mt-2 space-y-2" submit="Add copies" onSend={async (v) => { const { numbers } = await api<{ numbers: string[] }>(`/titles/${t.id}/copies`, 'POST', { count: Number(v.count) }); setMade(`Added ${numbers.length} copies of ${t.name}: ${numbers[0]} to ${numbers.at(-1)}. Write each number inside its copy.`); await from.reload(); }}><Field label="New copies"><input name="count" type="number" min={1} max={500} className="field" required /></Field></ActionForm>
+                <ActionForm className="mt-2 space-y-2" submit="Add copies" onSend={async (v) => { const { numbers } = await api<{ numbers: string[] }>(`/titles/${t.id}/copies`, 'POST', { count: Number(v.count) }); setMade({ text: `Added ${numbers.length} copies of ${t.name}: ${numbers[0]} to ${numbers.at(-1)}. Write each number inside its copy, or print labels.`, labels: `/api/v1/titles/${t.id}/labels?from=${numbers[0]}&to=${numbers.at(-1)}` }); await from.reload(); }}><Field label="New copies"><input name="count" type="number" min={1} max={500} className="field" required /></Field></ActionForm>
                 <ActionForm className="mt-4 space-y-2" submit="Save price" onSend={async (v) => { await api(`/titles/${t.id}`, 'PATCH', { price: Number(v.price) }); await from.reload(); }}><Field label="Price, KES"><input name="price" type="number" min={1} defaultValue={t.price ?? ''} className="field" required /></Field></ActionForm>
+                {Object.keys(t.copies).length > 0 && <p className="mt-4"><a className="link" target="_blank" rel="noreferrer" href={`/api/v1/titles/${t.id}/labels`}>Print all barcode labels</a><span className="block text-sm text-slate-600">24 to an A4 sheet, 70 by 37 mm. Print at 100% size.</span></p>}
               </details>
             ),
           ] }))} />}
@@ -153,7 +154,7 @@ interface GroupBooks { group: Group; dueOn: string; titles: { id: string; name: 
 export function GroupBooksPage() {
   const id = useParams().id!;
   const from = useLoad<GroupBooks>(`/groups/${id}/books`);
-  return <Loaded from={from}>{(data) => <Page title={`${data.group.name}: books`}><IssueSheet key={data.titles.map((t) => t.available.length).join()} data={data} reload={from.reload} /><ReturnBox onDone={from.reload} /></Page>}</Loaded>;
+  return <Loaded from={from}>{(data) => <Page title={`${data.group.name}: books`} actions={<a className="btn-quiet" target="_blank" rel="noreferrer" href={`/api/v1/groups/${id}/book-list`}>Print list to sign</a>}><IssueSheet key={data.titles.map((t) => t.available.length).join()} data={data} reload={from.reload} /><ReturnBox onDone={from.reload} /></Page>}</Loaded>;
 }
 
 function IssueSheet({ data, reload }: { data: GroupBooks; reload: () => Promise<void> }) {
