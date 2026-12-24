@@ -105,3 +105,19 @@ it('keeps charges between the subject and the class teacher', async () => {
   expect(await loans(s.achieng, s.amina)).toBe(1); // her class teacher
   expect(await loans(s.achieng, s.chebet)).toBe(0); // teaches her English only
 });
+
+it('prints labels and the signing list only for those in charge of the books', async () => {
+  const { body: title } = await s.librarian.client.post(`${API}/titles`).send({ kind: 'library', name: 'Weep Not, Child', price: 500 }).expect(201);
+  const { body: made } = await s.librarian.client.post(`${API}/titles/${title.id}/copies`).send({ count: 30 }).expect(201);
+  const pages = async (who: School['admin'], path: string) => {
+    const res = await who.client.get(API + path).buffer(true).parse((r, done) => { const all: Buffer[] = []; r.on('data', (c: Buffer) => all.push(c)).on('end', () => done(null, Buffer.concat(all))); }).expect(200).expect('Content-Type', 'application/pdf');
+    return (res.body as Buffer).toString('latin1').match(/\/Type \/Page\b(?!s)/g)!.length;
+  };
+  expect(await pages(s.librarian, `/titles/${title.id}/labels`)).toBe(2);
+  expect(await pages(s.librarian, `/titles/${title.id}/labels?from=${made.numbers[3]}&to=${made.numbers[5]}`)).toBe(1);
+  await s.librarian.client.get(`${API}/titles/${title.id}/labels?from=LIB-9999`).expect(404);
+  await s.head.client.get(`${API}/titles/${title.id}/labels`).expect(404);
+
+  expect(await pages(s.achieng, `/groups/${s.eastEnglish}/book-list`)).toBe(1);
+  await s.otieno.client.get(`${API}/groups/${s.eastEnglish}/book-list`).expect(404);
+});

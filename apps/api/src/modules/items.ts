@@ -7,6 +7,7 @@ import { db, isUniqueError, toDate, toDay, today, type Tx } from '../lib/db.ts';
 import { ApiError } from '../lib/errors.ts';
 import { can, route, scopes, type Actor } from '../lib/route.ts';
 import { groupsFor, itemsFor } from '../lib/scope.ts';
+import { sendBookList, sendLabels } from './book-print.ts';
 import { currentYear, getSettings } from './school.ts';
 import { inClass, summary } from './students.ts';
 
@@ -129,6 +130,16 @@ export const itemRoutes = [
     const copies = await db.copy.findMany({ where: { titleId: id() }, orderBy: { number: 'asc' }, include: { loans: { where: { closedOn: null }, include: { student: { select: { name: true, admissionNo: true } } } } } });
     return copies.map(({ loans, ...c }) => ({ ...c, heldBy: loans[0]?.student ?? null }));
   }),
+  /** Barcode labels for a title: all its copies, or the run between two numbers. */
+  route('get', '/titles/:id/labels', { access: 'item.manage', query: z.object({ from: z.string().max(20).optional(), to: z.string().max(20).optional() }) }, async ({ actor, id, query, res }) => {
+    const title = await findTitle(actor, id());
+    const copies = await db.copy.findMany({ where: { titleId: title.id, state: { in: ['available', 'on_loan'] } }, select: { number: true }, orderBy: { number: 'asc' } });
+    const numbers = copies.map((c) => c.number);
+    const first = query.from ? numbers.indexOf(query.from) : 0;
+    const last = query.to ? numbers.indexOf(query.to) : numbers.length - 1;
+    if (first < 0 || last < first) throw new ApiError(404, 'copy_not_found');
+    await sendLabels(res, title.name, numbers.slice(first, last + 1));
+  }),
 
   // Library desk
   route('get', '/library/desk', { access: 'library.lend', query: z.object({ admissionNo: z.string().trim().toUpperCase().min(1).max(20) }) }, async ({ query }) => {
@@ -194,6 +205,12 @@ export const itemRoutes = [
       titles: titles.map((t) => ({ id: t.id, name: t.name, price: t.price, available: t.copies.map((c) => c.number) })),
       students: students.map((s) => ({ ...summary(s), loans: s.loans.map((l) => ({ ...loanView(l), titleId: l.copy.titleId })) })),
     };
+  }),
+  route('get', '/groups/:id/book-list', { access: 'textbook.lend' }, async ({ actor, id, res }) => {
+    const group = await db.teachingGroup.findFirst({ where: { AND: [{ id: id() }, groupsFor(actor, 'textbook.lend')] }, include: { teacher: true } });
+    if (!group) throw new ApiError(404, 'not_found');
+    const students = await db.student.findMany({ where: { groups: { some: { groupId: group.id } } }, orderBy: { name: 'asc' }, include: { loans: { where: { kind: 'textbook', subjectId: group.subjectId, closedOn: null }, include: withCopy, orderBy: { issuedOn: 'asc' } } } });
+    await sendBookList(res, { name: group.name, teacher: group.teacher?.name ?? null }, students.map((s) => ({ name: s.name, admissionNo: s.admissionNo, loans: s.loans.map(loanView) })), today());
   }),
   /** Issues one title to a whole group. Any clash means nothing is saved and every clash is listed. */
   route('post', '/groups/:id/issue', { access: 'textbook.lend', body: issueInput, status: 201 }, async ({ actor, body, id }) => {
