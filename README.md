@@ -139,7 +139,7 @@ A student's page shows their results as a graph since admission, with their acti
 
 ### Clearance and certificates
 
-The clearance office opens clearance for a stream. Each student then has a checklist that is worked out from the records:
+The clearance office opens clearance for a whole stream, or for one student who leaves early. Each student then has a checklist that is worked out from the records:
 
 - **Subjects and library** become clear by themselves when books are back and charges are paid, replaced or waived. If no book was ever recorded for a subject, the teacher has to confirm that nothing is owed.
 - **Office items**, such as school fees and boarding, are ticked by the clearance office. The list is in Settings.
@@ -154,7 +154,7 @@ Results, items on loan and money owed can each be downloaded for Excel. The **Au
 
 ### Not built yet
 
-Timetables, student and parent logins, a school fees account (fees are only a tick at clearance), and hosting. Clearance can be opened on screen only for a whole stream, not yet for one student leaving early.
+Timetables, student and parent logins, a school fees account (fees are only a tick at clearance), and hosting.
 
 ## M-Pesa
 
