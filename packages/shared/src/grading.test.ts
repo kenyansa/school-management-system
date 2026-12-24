@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { bandFor, cumulative, mean, overallGrade, presets, roundPercent, schemeInput, subjectOutcome, type GradedSubject, type PartMark } from './grading.ts';
+import { bandFor, cumulative, fillName, hideName, mean, overallGrade, presets, roundPercent, schemeInput, subjectOutcome, type GradedSubject, type PartMark } from './grading.ts';
 
 const [cbc8, , letters, kcse] = presets as [typeof presets[0], typeof presets[0], typeof presets[0], typeof presets[0]];
 const p = (weight: number, max: number, score: number | null, absence: PartMark['absence'] = null): PartMark => ({ weight, max, score, absence });
@@ -51,4 +51,13 @@ it('refuses gaps, overlaps and repeated names', () => {
   expect(problem(bands)).toBe('Nothing covers 49 to 49');
   expect(problem([bands[0]!, { ...bands[1], max: 50 }])).toBe('Pass overlaps the grade below it');
   expect(problem([bands[0]!, { ...bands[1], label: 'pass', max: 49 }])).toBe('Two grades have the same name');
+});
+
+it('swaps the name in a saved comment, and never carries one student\'s name to another', () => {
+  expect(fillName("{name} did well. {Name}'s work is neat.", 'Brian Koech')).toBe("Brian did well. Brian's work is neat.");
+  expect(fillName('{name} did well.', '$& Koech')).toBe('$& did well.');
+  expect(hideName("Brian Koech did well. Brian's maths is strong.", 'Brian Koech')).toBe("{name} did well. {name}'s maths is strong.");
+  expect(hideName('Brian, keep going.', 'BRIAN KOECH')).toBe('{name}, keep going.');
+  expect(hideName('Grace works with grace. Gracefully done.', 'Grace Achieng')).toBe('{name} works with grace. Gracefully done.');
+  expect(hideName("Ng'ang'a and Wanjirũ led.", "Wanjirũ Ng'ang'a")).toBe('{name} and {name} led.');
 });

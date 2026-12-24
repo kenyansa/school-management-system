@@ -174,5 +174,21 @@ export const marksInput = z.object({
 });
 export const correctionInput = z.object({ studentId: z.uuid(), subjectId: z.uuid(), partId: z.uuid(), score: entry.shape.score, absence: entry.shape.absence, reason: z.string().trim().min(3).max(300) });
 export const classCommentInput = z.object({ text: z.string().trim().max(600), ready: z.boolean() }).refine((c) => c.text || !c.ready, 'Write a comment first');
+export const commentKinds = ['doing_well', 'steady', 'improved', 'needs_support', 'activities'] as const;
+export type CommentKind = (typeof commentKinds)[number];
+export const savedCommentInput = z.object({ text: z.string().trim().min(3).max(600), kind: z.enum(commentKinds), shared: z.boolean().default(false) });
+export interface SavedComment { id: string; text: string; kind: CommentKind; shared: boolean; canRemove: boolean }
+
+/** Puts a student's first name where a saved comment says `{name}`. */
+export const fillName = (text: string, student: string) => text.replace(/\{name\}/gi, () => student.trim().split(/\s+/)[0]!);
+/** The reverse, so a comment written for one student never carries that name to another. */
+export function hideName(text: string, student: string) {
+  const escape = (n: string) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // Also as "Brian" when the register says "BRIAN". Not in any other case: Grace is a name, grace is a word.
+  const forms = (n: string) => [n, n.charAt(0).toUpperCase() + n.slice(1).toLowerCase()].map(escape).join('|');
+  const names = student.trim().split(/\s+/);
+  const one = names.map(forms).join('|');
+  return text.replace(new RegExp(`(?<![\\p{L}'])(?:${one})(?:\\s+(?:${one}))*(?!\\p{L})`, 'gu'), '{name}');
+}
 export const principalCommentInput = z.object({ text: z.string().trim().max(600), returnNote: z.string().trim().max(300).nullish() });
 export const activityInput = z.object({ termId: z.uuid(), name: z.string().trim().min(1).max(60), role: z.string().trim().max(60).default(''), achievement: z.string().trim().max(120).default('') });
