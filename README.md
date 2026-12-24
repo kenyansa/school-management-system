@@ -56,6 +56,8 @@ An administrator gives out the first five roles under **Staff**. The other three
 | Class teacher | Comments, activities and report cards, for their own class |
 | Head of department | The department's titles, copies and prices; approves its teachers' marks |
 
+If a class teacher is away, the principal or an administrator names someone under **Stand-ins**, with a first and last day. On those days the stand-in can do everything the class teacher can for that class. It ends by itself, or sooner with **End now**. Report cards still show the class teacher's name, so a stand-in signs on their behalf.
+
 Administrators, the principal, finance and the clearance office also need a code from an authenticator app to sign in.
 
 ### Set up the school
@@ -65,7 +67,7 @@ Under **School setup**, in this order: the year and its three terms, departments
 - A **stream** is the whole year group, such as Grade 10. A **class** is part of it, such as Grade 10 East.
 - A **teaching group** joins a subject, a teacher and students. It is either a whole class, or chosen students for an elective. Books and marks both work through these groups.
 
-Add students one at a time, or import them from a spreadsheet saved as CSV. The columns are `admission_no`, `name`, `sex`, `class`, `admitted_on`, `born_on`, `pathway`, `guardian_name`, `guardian_phone` and `relationship`. Every problem is listed first, and nothing is saved until the whole file is right.
+Only an administrator can register students. Under **Students**, add them one at a time, or import them from a spreadsheet saved as CSV. The columns are `admission_no`, `name`, `sex`, `class`, `admitted_on`, `born_on`, `pathway`, `guardian_name`, `guardian_phone` and `relationship`. Every problem is listed first, and nothing is saved until the whole file is right.
 
 At the end of the year, **Start** the next one from School setup. Every exam must be published first. Students move up with their class, groups and teachers, except those you list as repeating. The final year is marked as finished. This can't be undone, so make a backup first.
 
