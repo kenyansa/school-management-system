@@ -241,3 +241,25 @@ test('a stand-in writes comments while the class teacher is away', async ({ brow
   await teacher.reload();
   await expect(teacher.getByLabel('Your comment')).toHaveCount(0);
 });
+
+test('a class teacher records results from a previous school', async ({ browser }) => {
+  const teacher = await as(browser, 'nafula');
+  await teacher.goto('/exams');
+  await expect(teacher.getByRole('heading', { name: 'Exams and reports' })).toBeVisible();
+  await teacher.goto('/students');
+  await teacher.getByRole('row').filter({ hasText: 'Grade 10 East' }).first().getByRole('link').first().click();
+  await expect(teacher.getByRole('heading', { name: 'Results from a previous school' })).toBeVisible();
+  await teacher.getByText('Add a previous result').click();
+  await teacher.getByLabel('School', { exact: true }).fill('Hillside School');
+  await teacher.getByLabel('Year', { exact: true }).fill('2025');
+  await teacher.getByLabel('Exam', { exact: true }).fill('Term 3');
+  await teacher.getByLabel('Overall result').fill('62%, B-');
+  await teacher.getByLabel('Subjects, one on each line').fill('English 64%\nMathematics 58%');
+  await teacher.getByLabel('Document you copied it from').fill('Stamped report card');
+  await teacher.getByRole('button', { name: 'Add result' }).click();
+  await expect(row(teacher, 'Hillside School')).toContainText('Mathematics 58%');
+  await teacher.setViewportSize({ width: 390, height: 900 });
+  expect(await teacher.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+  await row(teacher, 'Hillside School').getByRole('button', { name: 'Remove' }).click();
+  await expect(row(teacher, 'Hillside School')).toHaveCount(0);
+});
