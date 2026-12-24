@@ -128,3 +128,19 @@ test('a student who owes money still collects the certificate, and the debt stay
   await expect(row(office, 'LIB-0888')).toContainText('Financial difficulty');
   await expect(row(office, 'LIB-0888')).toContainText('Will pay after the harvest');
 });
+
+test('one student who leaves early gets a checklist', async ({ browser }) => {
+  const [id, admissionNo, name] = sql(`select id, admission_no, name from students s where status = 'active' and not exists (select 1 from clearances c where c.student_id = s.id) order by admission_no limit 1`).split('|');
+  const office = await as(browser, 'clearance');
+  await office.goto('/clearances');
+  const number = office.getByLabel('Admission number');
+  await number.fill('NOBODY');
+  await office.getByRole('button', { name: 'Open checklist' }).click();
+  await expect(office.getByText('No student has that admission number.')).toBeVisible();
+  await number.fill(admissionNo!);
+  await office.getByRole('button', { name: 'Open checklist' }).click();
+  await expect(office).toHaveURL(`/clearances/${id}`);
+  await expect(office.getByRole('heading', { name: `${name}: clearance` })).toBeVisible();
+  // Their books are still out, so this isn't clear yet.
+  await expect(office.getByText('Not returned:').first()).toBeVisible();
+});
