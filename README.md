@@ -129,7 +129,7 @@ If a family can't pay, a teacher, the librarian or the clearance office asks for
 
 1. **Grading** (administrator or principal): start from CBC levels (EE, ME, AE, BE), letters (A to E) or the 8-4-4 grades, and change any name, range or points.
 2. **Create the exam** for a stream and term. Its parts, such as a mid-term test at 30% and an end of term exam at 70%, must add up to 100%.
-3. **Teachers enter marks.** Each row saves when you leave it. Type `A` for absent, which counts as zero, `E` for excused, which is left out of the result, or `N` for a subject not taken.
+3. **Teachers enter marks.** Each row saves when you leave it. Type `A` for absent, which counts as zero, `E` for excused, which is left out of the result, or `N` for a subject not taken. Or choose **Paste marks from a spreadsheet**: copy the admission numbers and marks from Excel, check what was read, then save. Rows are matched by admission number, and nothing is saved while any row has a problem.
 4. **Marks are submitted**, then approved or returned by the head of department or the principal.
 5. **Class teachers write comments** and mark each one ready. The principal can add a comment or return one.
 6. **The principal publishes.** If a mark, an approval or a comment is missing, the page says which.
