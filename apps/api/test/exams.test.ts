@@ -143,3 +143,22 @@ it('leaves a gap in the graph for a missing term', () => {
     { label: 'T3 26', value: 58 }, { label: 'T1 27', value: null }, { label: 'T2 27', value: 66 },
   ]);
 });
+
+it('shares comments the principal adds, and keeps a teacher\'s own private', async () => {
+  await s.admin.client.patch(`${API}/classes/${s.west}`).send({ classTeacherId: s.otieno.id }).expect(200);
+  const add = (who: Who, text: string, shared = false) => who.client.post(`${API}/saved-comments`).send({ text, kind: 'steady', shared });
+  const list = async (who: Who) => (await who.client.get(`${API}/saved-comments`).expect(200)).body as { id: string; text: string; shared: boolean; canRemove: boolean }[];
+  const school = (await add(s.principal, '{name} did well.', true).expect(201)).body.id;
+  const own = (await add(s.achieng, 'Keep reading, {name}.').expect(201)).body.id;
+  await add(s.achieng, 'For everyone', true).expect(403);
+  expect((await add(s.achieng, '{name} did well.').expect(409)).body.error).toBe('comment_exists');
+
+  expect(await list(s.achieng)).toMatchObject([{ id: school, shared: true, canRemove: false }, { id: own, shared: false, canRemove: true }]);
+  expect((await list(s.otieno)).map((c) => c.id)).toEqual([school]);
+  expect((await list(s.principal)).map((c) => c.id)).toEqual([school]);
+  for (const [who, id] of [[s.achieng, school], [s.otieno, own], [s.principal, own]] as const) await who.client.delete(`${API}/saved-comments/${id}`).expect(404);
+  await s.achieng.client.delete(`${API}/saved-comments/${own}`).expect(204);
+  await s.principal.client.delete(`${API}/saved-comments/${school}`).expect(204);
+  expect(await db.savedComment.count()).toBe(0);
+  await s.finance.client.get(`${API}/saved-comments`).expect(403);
+});

@@ -38,6 +38,7 @@ model User {
   classes       SchoolClass[]
   groups        TeachingGroup[]
   heads         Department[]
+  savedComments SavedComment[]
 
   @@map("users")
 }
@@ -555,6 +556,28 @@ model SubjectRemark {
 
   @@id([examId, studentId, subjectId])
   @@map("subject_remarks")
+}
+
+enum CommentKind {
+  doing_well
+  steady
+  improved
+  needs_support
+  activities
+}
+
+/// A sentence to start a report comment from. `{name}` stands for the student's first name.
+model SavedComment {
+  id        String      @id @default(uuid()) @db.Uuid
+  text      String
+  kind      CommentKind
+  /// Whose private comment it is. Empty means the whole school shares it.
+  ownerId   String?     @map("owner_id") @db.Uuid
+  owner     User?       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([ownerId])
+  @@map("saved_comments")
 }
 
 model ReportComment {
