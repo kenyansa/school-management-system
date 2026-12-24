@@ -191,4 +191,6 @@ export function hideName(text: string, student: string) {
   return text.replace(new RegExp(`(?<![\\p{L}'])(?:${one})(?:\\s+(?:${one}))*(?!\\p{L})`, 'gu'), '{name}');
 }
 export const principalCommentInput = z.object({ text: z.string().trim().max(600), returnNote: z.string().trim().max(300).nullish() });
+const short = z.string().trim().min(1).max(100);
+export const previousResultInput = z.object({ school: short, year: z.coerce.number().int().min(2000).max(2100), exam: short, result: short, subjects: z.string().trim().max(1000).default(''), proof: short });
 export const activityInput = z.object({ termId: z.uuid(), name: z.string().trim().min(1).max(60), role: z.string().trim().max(60).default(''), achievement: z.string().trim().max(120).default('') });

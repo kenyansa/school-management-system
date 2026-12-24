@@ -32,6 +32,7 @@ export const permissions = {
   'comment.class': { class_teacher: 'class' },
   'comment.principal': { principal: 'school' },
   'activity.write': { class_teacher: 'class', principal: 'school' },
+  'previous.write': { class_teacher: 'class', principal: 'school' },
   'grading.manage': { principal: 'school', admin: 'school' },
   'payment.start': { librarian: 'library', finance: 'school', clearance: 'school' },
   'payment.record': { finance: 'school' },
