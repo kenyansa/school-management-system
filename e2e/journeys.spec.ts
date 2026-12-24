@@ -150,6 +150,7 @@ test('marks are pasted from a spreadsheet', async ({ browser }) => {
   await teacher.goto('/exams');
   await teacher.getByRole('link', { name: /^Grade 10, Term 3/ }).first().click();
   await teacher.getByRole('link', { name: 'Grade 10 East English' }).click();
+  await expect(teacher.getByRole('heading', { name: 'Grade 10 East English' })).toBeVisible();
   const [first, second] = [teacher.getByRole('row').nth(1), teacher.getByRole('row').nth(2)];
   const number = async (r: typeof first) => /\b\d{4}\b/.exec(await r.getByRole('cell').first().innerText())![0];
   const [a, b] = [await number(first), await number(second)];
