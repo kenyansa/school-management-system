@@ -177,3 +177,35 @@ test('marks are pasted from a spreadsheet', async ({ browser }) => {
   await expect(first.getByRole('textbox').nth(1)).toHaveValue('70');
   await expect(second.getByRole('textbox').nth(1)).toHaveValue('A');
 });
+
+test('a report comment starts from a saved one', async ({ browser }) => {
+  const principal = await as(browser, 'principal');
+  await principal.goto('/saved-comments');
+  await principal.getByLabel('Comment', { exact: true }).fill('{name} leads by example.');
+  await principal.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(row(principal, '{name} leads by example.')).toBeVisible();
+
+  const teacher = await as(browser, 'nafula');
+  await teacher.goto('/exams');
+  await teacher.getByRole('link', { name: /^Grade 10, Term 3/ }).first().click();
+  await row(teacher, 'Print report cards').filter({ hasText: 'Grade 10 East' }).getByRole('link', { name: 'Comments' }).click();
+  await expect(teacher.getByRole('heading', { name: 'Report comments' })).toBeVisible();
+  const card = (i: number) => teacher.locator('section').filter({ has: teacher.getByLabel('Your comment') }).nth(i);
+  const firstName = async (i: number) => (await card(i).getByRole('heading').innerText()).split(' ')[0]!;
+  const [a, b] = [await firstName(0), await firstName(1)];
+
+  await card(0).getByRole('combobox').selectOption({ label: `${a} leads by example.` });
+  await expect(card(0).getByLabel('Your comment')).toHaveValue(`${a} leads by example.`);
+  // Choosing one approves nothing.
+  await expect(card(0)).toContainText('Not ready');
+  await card(0).getByLabel('Your comment').fill(`${a} chairs the science club well.`);
+  await card(0).getByRole('button', { name: 'Save for other students' }).click();
+  await expect(card(0).getByRole('button', { name: 'Save for other students' })).toHaveCount(0);
+
+  await card(1).getByRole('combobox').selectOption({ label: `${b} chairs the science club well.` });
+  await card(1).getByRole('button', { name: 'Ready', exact: true }).click();
+  await expect(teacher.getByText('1 of 3 ready')).toBeVisible();
+  await principal.reload();
+  await expect(principal.getByRole('heading', { name: 'Saved comments' })).toBeVisible();
+  await expect(row(principal, 'chairs the science club')).toHaveCount(0);
+});
