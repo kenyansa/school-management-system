@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { absenceLetters as letters, readPastedMarks, type PastedMark, type PastedMarks } from '@school/shared';
+import { absenceLetters as letters, readPastedMarks, type PastedMark, type PastedMarks, type SavedComment } from '@school/shared';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { api, useLoad } from './api.ts';
+import { CommentForm, PrincipalForm } from './pages-comments.tsx';
 import { useCan, useStructure } from './session.tsx';
 import { ActionButton, ActionForm, Alert, Badge, Field, Loaded, Options, Page, Panel, pct, showDay, Table } from './ui.tsx';
 
@@ -206,16 +207,17 @@ function PasteMarks({ parts, load, save }: { parts: Sheet['parts']; load: () => 
   );
 }
 
-interface CommentRow { studentId: string; name: string; admissionNo: string; mean: number | null; subjects: { subject: string; percent: number | null; grade: string | null }[]; activities: { name: string; role: string }[]; text: string; ready: boolean; principal: string; returnNote: string | null }
+export interface CommentRow { studentId: string; name: string; admissionNo: string; mean: number | null; subjects: { subject: string; percent: number | null; grade: string | null }[]; activities: { name: string; role: string }[]; text: string; ready: boolean; principal: string; returnNote: string | null }
 export function CommentsPage() {
   const { id, classId } = useParams();
   const can = useCan();
   const exam = useLoad<Exam>(`/exams/${id}`);
   const from = useLoad<CommentRow[]>(`/exams/${id}/comments?classId=${classId}`);
+  const bank = useLoad<SavedComment[]>('/saved-comments');
   const mine = exam.data?.classes.find((c) => c.id === classId)?.mine ?? false;
   const open = exam.data?.state === 'open';
   return (
-    <Page title="Report comments" intro="Report cards are widely seen, so leave out health, family and discipline matters." actions={<Link className="btn-quiet" to={`/exams/${id}`}>Back</Link>}>
+    <Page title="Report comments" intro="Report cards are widely seen, so leave out health, family and discipline matters." actions={<><Link className="btn-quiet" to="/saved-comments">Saved comments</Link><Link className="btn-quiet" to={`/exams/${id}`}>Back</Link></>}>
       <Loaded from={from}>
         {(rows) => (
           <>
@@ -224,12 +226,9 @@ export function CommentsPage() {
               <Panel key={r.studentId} title={`${r.name}, ${r.admissionNo}`} actions={<Badge value={r.ready ? 'approved' : 'pending'} label={r.ready ? 'Ready' : 'Not ready'} />}>
                 <p className="text-sm">Average {pct(r.mean)}. {r.subjects.map((s) => `${s.subject} ${pct(s.percent)}${s.grade ? ` (${s.grade})` : ''}`).join(', ')}. Activities: {r.activities.map((a) => [a.name, a.role].filter(Boolean).join(', ')).join('; ') || 'none recorded'}.</p>
                 {r.returnNote && <Alert>The principal returned this: {r.returnNote}</Alert>}
-                {mine && open ? <CommentForm row={r} save={async (text, ready) => { await api(`/exams/${id}/comments/${r.studentId}`, 'PUT', { text, ready }); await from.reload(); }} /> : <p><strong>Class teacher:</strong> {r.text || 'Nothing yet.'}</p>}
+                {mine && open ? <CommentForm row={r} bank={bank} save={async (text, ready) => { await api(`/exams/${id}/comments/${r.studentId}`, 'PUT', { text, ready }); await from.reload(); }} /> : <p><strong>Class teacher:</strong> {r.text || 'Nothing yet.'}</p>}
                 {can('comment.principal') && open ? (
-                  <ActionForm keep submit="Save" done="Saved." onSend={async (v) => { await api(`/exams/${id}/principal-comments/${r.studentId}`, 'PUT', { text: v.text, returnNote: v.returnNote || null }); await from.reload(); }}>
-                    <Field label="Principal's comment"><textarea name="text" rows={2} maxLength={600} className="field" defaultValue={r.principal} /></Field>
-                    {r.ready && <Field label="Or return the class teacher's comment, saying why"><input name="returnNote" className="field" /></Field>}
-                  </ActionForm>
+                  <PrincipalForm row={r} bank={bank} save={async (text, returnNote) => { await api(`/exams/${id}/principal-comments/${r.studentId}`, 'PUT', { text, returnNote }); await from.reload(); }} />
                 ) : r.principal && <p><strong>Principal:</strong> {r.principal}</p>}
               </Panel>
             ))}
@@ -237,16 +236,6 @@ export function CommentsPage() {
         )}
       </Loaded>
     </Page>
-  );
-}
-
-function CommentForm({ row, save }: { row: CommentRow; save: (text: string, ready: boolean) => Promise<void> }) {
-  const [text, setText] = useState(row.text);
-  return (
-    <div className="space-y-3">
-      <Field label="Your comment" help={`${text.length} of 600 characters.`}><textarea rows={3} maxLength={600} className="field" value={text} onChange={(e) => setText(e.target.value)} /></Field>
-      <div className="flex flex-wrap gap-2"><ActionButton onAct={() => save(text, false)}>Save draft</ActionButton><ActionButton quiet={false} disabled={!text.trim()} onAct={() => save(text, true)}>Ready</ActionButton></div>
-    </div>
   );
 }
 

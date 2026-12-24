@@ -7,6 +7,7 @@ import { messageFor } from './messages.ts';
 import { Login, SetUpTwoFactor, VerifyCode } from './pages-auth.tsx';
 import { GroupBooksPage, LibraryPage, LoansPage, TextbooksPage, TitlesPage } from './pages-books.tsx';
 import { CertificatesPage, ClearancePage, ClearancesPage } from './pages-clearance.tsx';
+import { SavedCommentsPage } from './pages-comments.tsx';
 import { CommentsPage, ExamPage, ExamsPage, MarksPage, ResultsPage } from './pages-exams.tsx';
 import { ChargesPage, DebtsPage, PaymentsPage, WaiversPage } from './pages-money.tsx';
 import { AuditPage, GradingPage, SettingsPage, SetupPage, StaffPage } from './pages-school.tsx';
@@ -78,6 +79,7 @@ function Shell({ onLogout }: { onLogout: () => Promise<void> }) {
           <Route path="exams/:id/results" element={<ResultsPage />} />
           <Route path="exams/:id/marks/:groupId" element={<MarksPage />} />
           <Route path="exams/:id/comments/:classId" element={<CommentsPage />} />
+          <Route path="saved-comments" element={<SavedCommentsPage />} />
           <Route path="textbooks" element={<TextbooksPage />} />
           <Route path="textbooks/:id" element={<GroupBooksPage />} />
           <Route path="library" element={<LibraryPage />} />

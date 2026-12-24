@@ -35,6 +35,7 @@ const messages: Record<string, string> = {
   exam_exists: 'This stream already has an exam for that term.',
   already_published: 'These results are published. Use a correction instead.',
   sheet_closed: 'These marks were already submitted.',
+  comment_exists: 'That comment is already saved.',
   own_marks: 'You entered some of these marks, so someone else must approve them.',
   payments_unavailable: "M-Pesa prompts aren't set up yet. Finance can record a payment by hand.",
   too_many_prompts: 'This phone already got five prompts. Wait 15 minutes.',
