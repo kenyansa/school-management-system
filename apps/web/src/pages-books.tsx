@@ -186,13 +186,13 @@ function IssueSheet({ data, reload }: { data: GroupBooks; reload: () => Promise<
           try {
             const { issued } = await api<{ issued: number }>(`/groups/${data.group.id}/issue`, 'POST', { titleId, items: filled.map(([studentId, copyNumber]) => ({ studentId, copyNumber })) });
             setNumbers({});
-            setDone(`${issued} books given out.`);
+            setDone(`${issued} ${issued === 1 ? 'book' : 'books'} given out.`);
             await reload();
           } catch (err: any) {
             if (err.code !== 'issue_clashes') throw err;
             setClashes(Object.fromEntries(err.details.map((c: { studentId: string; problem: string }) => [c.studentId, c.problem])));
           }
-        }}>Give out {filled.length || ''} books</ActionButton>
+        }}>Give out {filled.length === 1 ? '1 book' : `${filled.length || ''} books`}</ActionButton>
       </form>
     </Panel>
   );
