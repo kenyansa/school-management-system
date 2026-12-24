@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { formatKes } from '@school/shared';
-import { api, useLoad } from './api.ts';
+import { api, RequestError, useLoad } from './api.ts';
 import { ProgressChart, type ProgressTerm } from './ProgressChart.tsx';
 import { classesOf, useCan, useStructure, type StudentSummary } from './session.tsx';
 import { ActionButton, ActionForm, Alert, Badge, Facts, Field, Loaded, Options, Page, Panel, showDay, Table, todayInNairobi, words } from './ui.tsx';
@@ -12,6 +12,13 @@ export const StudentLink = ({ student: s }: { student: StudentSummary }) => (
     <span className="block text-sm text-slate-600">{s.admissionNo}{s.class && ` · ${s.class}`}</span>
   </span>
 );
+
+/** Finds a student by the exact admission number someone typed. */
+export async function studentByNumber(admissionNo: string) {
+  const { students: [found] } = await api<{ students: StudentSummary[] }>(`/students?admissionNo=${encodeURIComponent(admissionNo.trim())}`);
+  if (!found) throw new RequestError('student_not_found');
+  return found;
+}
 
 export function StudentsPage() {
   const can = useCan();

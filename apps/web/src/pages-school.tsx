@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { presets, rangeProblem, roles, type Band, type OverallRule, type Scheme, type StaffMember, type Total } from '@school/shared';
-import { api, RequestError, useLoad } from './api.ts';
+import { api, useLoad } from './api.ts';
+import { studentByNumber } from './pages-students.tsx';
 import { useMe, useStructure, type Structure, type StudentSummary } from './session.tsx';
 import { ActionButton, ActionForm, Alert, Badge, Field, Loaded, Options, Page, Panel, Table, words } from './ui.tsx';
 
@@ -134,12 +135,7 @@ function Promote({ year, s, save }: { year: number; s: Structure; save: (path: s
           <p>Each class moves up with its class teacher and subject teachers. Final-year students finish. An empty {s.streams[0]!.name} is made for new students. Do this once, after all exams are published.</p>
           <ActionForm submit={`Start ${year}`} done={`${year} has started.`} onSend={async (v) => {
             const wanted = v.repeat!.split(/[\s,]+/).filter(Boolean);
-            const repeat = await Promise.all(wanted.map(async (no) => {
-              const { students } = await api<{ students: StudentSummary[] }>(`/students?q=${encodeURIComponent(no)}`);
-              const found = students.find((x) => x.admissionNo === no.toUpperCase());
-              if (!found) throw new RequestError('student_not_found');
-              return found.id;
-            }));
+            const repeat = await Promise.all(wanted.map(async (no) => (await studentByNumber(no)).id));
             if (window.confirm(`Start ${year}? This moves every student and can't be undone.`)) await save('/years/promote', 'POST', { year, terms: termsFrom(v), repeat });
           }}>
             <TermDates year={year} />
