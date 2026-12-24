@@ -9,6 +9,7 @@
     "db:migrate": "prisma migrate deploy",
     "db:sample": "tsx --env-file-if-exists=../../.env scripts/sample.ts",
     "user:create": "tsx --env-file-if-exists=../../.env scripts/create-user.ts",
+    "backup": "tsx --env-file-if-exists=../../.env scripts/backup.ts",
     "test": "vitest run",
     "typecheck": "tsc -p ."
   },

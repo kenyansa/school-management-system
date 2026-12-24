@@ -9,3 +9,4 @@ var/
 test-results/
 *.log
 *.dump
+*.dump.enc

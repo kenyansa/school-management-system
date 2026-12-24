@@ -11,6 +11,7 @@
     "db:migrate": "npm run db:migrate -w @school/api",
     "db:sample": "npm run db:sample -w @school/api",
     "user:create": "npm run user:create -w @school/api --",
+    "backup": "npm run backup -w @school/api",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "build": "npm run build -w @school/web"
