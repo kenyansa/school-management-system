@@ -33,6 +33,24 @@ Put the school's own Daraja keys in `.env` (`DARAJA_CONSUMER_KEY`, `DARAJA_CONSU
 
 A payment counts only when M-Pesa confirms it in a status check, so the sandbox works without a public address. Live payments also need `PUBLIC_API_URL`.
 
+## Backups
+
+Make a key with `openssl rand -base64 32`, put it in `.env` as `BACKUP_KEY`, and **keep a copy somewhere else**. Without the key, no backup can be opened. Set `BACKUP_DIR` to another disk or a synced folder, because a backup on the same disk is lost with it.
+
+| Command | What it does |
+|---|---|
+| `npm run backup` | Saves one encrypted copy of the database and removes copies older than 30 days |
+| `npm run backup:check` | Restores the newest copy into a temporary database and counts what is in it. Fails if the copy is more than a day old |
+| `npm run restore -- <file>` | Restores into the database in `DATABASE_URL`, which must be empty |
+
+To run it every night at 01:00, add this with `crontab -e`:
+
+```
+0 1 * * * cd /path/to/school-management && npm run backup && npm run backup:check
+```
+
+To recover: create an empty database, point `DATABASE_URL` at it, restore, then run `npm run db:migrate`.
+
 ## Rules worth knowing
 
 - **Certificates are never held back.** Kenyan law forbids it, so there is no setting for it and a test guards it. Money owed stays on record, with what the family agreed, under Money owed.
