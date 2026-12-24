@@ -131,7 +131,7 @@ If a family can't pay, a teacher, the librarian or the clearance office asks for
 2. **Create the exam** for a stream and term. Its parts, such as a mid-term test at 30% and an end of term exam at 70%, must add up to 100%.
 3. **Teachers enter marks.** Each row saves when you leave it. Type `A` for absent, which counts as zero, `E` for excused, which is left out of the result, or `N` for a subject not taken. Or choose **Paste marks from a spreadsheet**: copy the admission numbers and marks from Excel, check what was read, then save. Rows are matched by admission number, and nothing is saved while any row has a problem.
 4. **Marks are submitted**, then approved or returned by the head of department or the principal.
-5. **Class teachers write comments** and mark each one ready. The principal can add a comment or return one.
+5. **Class teachers write comments** and mark each one ready. They can start from a saved comment and edit it. The principal manages the ones the whole school shares, under **Saved comments**; those a teacher saves are private to that teacher. `{name}` in a saved comment becomes the student's first name. The principal can add a comment or return one.
 6. **The principal publishes.** If a mark, an approval or a comment is missing, the page says which.
 7. **Print report cards** for a class or one student: one A4 page with grades, remarks, activities, comments, progress since admission, and space for the class teacher, principal and parent to sign. Until results are published, each page says DRAFT.
 
@@ -188,6 +188,15 @@ To recover: create an empty database, point `DATABASE_URL` at it, restore, then 
 - **An empty mark is never zero.** It blocks publishing until someone enters a mark or a reason.
 - **Published results don't change.** Corrections make a new version, and new grading rules apply only to unpublished exams.
 - **Nobody approves their own work**: marks, waivers and payments typed in by hand need a second person.
+
+## Who can see and do what
+
+| File | What it decides |
+|---|---|
+| `packages/shared/src/permissions.ts` | **The rules.** Each permission, the roles that have it, and how far it reaches. Change access here |
+| `apps/web/src/App.tsx` | Which permission each menu tab needs (`links`). This only hides tabs |
+| `apps/api/src/lib/route.ts` | Refuses any request without the permission, whatever the screen shows |
+| `apps/api/src/lib/scope.ts` | Which records someone sees, such as a teacher's own groups |
 
 ## Layout
 
