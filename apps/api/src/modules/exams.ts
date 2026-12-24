@@ -1,9 +1,9 @@
-import { activityInput, classCommentInput, correctionInput, cumulative, examInput, marksInput, mean, presets, principalCommentInput, schemeInput } from '@school/shared';
+import { activityInput, classCommentInput, correctionInput, cumulative, examInput, marksInput, mean, presets, previousResultInput, principalCommentInput, schemeInput } from '@school/shared';
 import { z } from 'zod';
 import type { Prisma } from '../generated/prisma/client.ts';
 import { audit } from '../lib/audit.ts';
 import { sendCsv } from '../lib/csv.ts';
-import { db, isUniqueError, toDate, toDay, type Tx } from '../lib/db.ts';
+import { db, isUniqueError, toDate, toDay, today, type Tx } from '../lib/db.ts';
 import { ApiError } from '../lib/errors.ts';
 import { can, route, scopes, type Actor } from '../lib/route.ts';
 import { groupsFor, studentsFor } from '../lib/scope.ts';
@@ -229,6 +229,7 @@ export const examRoutes = [
     const exams = await db.exam.findMany({ where: { state: 'published', reports: { some: { studentId: student.id } } }, include: examInclude });
     const terms = await db.term.findMany({ where: { startsOn: { lte: new Date() }, endsOn: { gte: student.admittedOn } }, include: { year: true }, orderBy: { startsOn: 'asc' } });
     const activities = await db.studentActivity.findMany({ where: { studentId: student.id }, include: { term: { include: { year: true } } } });
+    const previous = await db.previousResult.findMany({ where: { studentId: student.id }, orderBy: [{ year: 'asc' }, { createdAt: 'asc' }] });
     const whole = scopes(actor, 'results.read').includes('school') || student.classes.some((c) => actor.classIds.includes(c.classId));
     const rows = await Promise.all(
       terms.map(async (t) => {
@@ -243,6 +244,7 @@ export const examRoutes = [
       whole,
       terms: rows.map((r, i) => ({ ...r, cumulative: running[i]! })),
       activities: whole ? activities.map((a) => ({ id: a.id, termId: a.termId, term: `T${a.term.number} ${a.term.year.year}`, name: a.name, role: a.role, achievement: a.achievement })) : [],
+      previous: whole ? previous.map(({ studentId: _, createdAt: __, ...p }) => p) : [],
     };
   }),
 
@@ -262,6 +264,24 @@ export const examRoutes = [
     await db.$transaction(async (tx) => {
       await tx.studentActivity.delete({ where: { id: activity.id } });
       await audit(tx, actor, 'activity_removed', 'student', activity.studentId, { name: activity.name });
+    });
+  }),
+  route('post', '/students/:id/previous-results', { access: 'previous.write', body: previousResultInput, status: 201 }, async ({ actor, body, id }) => {
+    const student = await findStudent(actor, id(), 'previous.write');
+    if (body.year > Number(today().slice(0, 4))) throw new ApiError(400, 'invalid_input');
+    return db.$transaction(async (tx) => {
+      const added = await tx.previousResult.create({ data: { ...body, studentId: student.id, addedBy: actor.name } });
+      await audit(tx, actor, 'previous_result_added', 'student', student.id, body);
+      return { id: added.id };
+    });
+  }),
+  route('delete', '/previous-results/:id', { access: 'previous.write' }, async ({ actor, id }) => {
+    const found = await db.previousResult.findFirst({ where: { id: id(), student: studentsFor(actor, 'previous.write') } });
+    if (!found) throw new ApiError(404, 'not_found');
+    const { school, year, exam, result, subjects, proof } = found;
+    await db.$transaction(async (tx) => {
+      await tx.previousResult.delete({ where: { id: found.id } });
+      await audit(tx, actor, 'previous_result_removed', 'student', found.studentId, { school, year, exam, result, subjects, proof });
     });
   }),
   route('get', '/exams/:id/comments', { access: ['comment.class', 'comment.principal'], query: z.object({ classId: z.uuid() }) }, async ({ actor, query, id }) => {

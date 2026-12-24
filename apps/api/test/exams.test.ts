@@ -162,3 +162,25 @@ it('shares comments the principal adds, and keeps a teacher\'s own private', asy
   expect(await db.savedComment.count()).toBe(0);
   await s.finance.client.get(`${API}/saved-comments`).expect(403);
 });
+
+it('keeps results from a previous school as notes, apart from our own', async () => {
+  const path = (student: string) => `${API}/students/${student}/previous-results`;
+  const note = { school: 'Hillside School', year: 2025, exam: 'Term 3', result: '62%, B-', subjects: 'English 64%\nMathematics 58%', proof: 'Stamped report card' };
+  const { id } = (await s.achieng.client.post(path(s.amina)).send(note).expect(201)).body;
+  await s.principal.client.post(path(s.amina)).send({ ...note, year: '2024' }).expect(201);
+  await s.achieng.client.post(path(s.chebet)).send(note).expect(404);
+  await s.achieng.client.post(path(s.amina)).send({ ...note, proof: '' }).expect(400);
+  await s.achieng.client.post(path(s.amina)).send({ ...note, year: 2099 }).expect(400);
+
+  const progress = async (who: Who) => (await who.client.get(`${API}/students/${s.amina}/progress`).expect(200)).body;
+  const seen = await progress(s.achieng);
+  expect(seen.previous).toMatchObject([{ year: 2024, addedBy: 'Principal' }, { ...note, addedBy: 'Achieng' }]);
+  expect(seen.terms.every((t: { mean: number | null; cumulative: number | null }) => t.mean === null && t.cumulative === null)).toBe(true);
+  // A subject teacher sees only their own subject, so not these.
+  expect((await progress(s.otieno)).previous).toEqual([]);
+
+  await s.otieno.client.delete(`${API}/previous-results/${id}`).expect(403);
+  await s.achieng.client.delete(`${API}/previous-results/${id}`).expect(204);
+  expect((await progress(s.principal)).previous).toHaveLength(1);
+  expect(await db.auditLog.findFirst({ where: { action: 'previous_result_removed' } })).toMatchObject({ entityId: s.amina, details: note });
+});
