@@ -106,12 +106,13 @@ export const studentRoutes = [
   route(
     'get',
     '/students',
-    { access: 'student.read', query: z.object({ q: z.string().trim().max(80).default(''), classId: z.uuid().optional(), status: z.enum(studentStatuses).optional(), page: z.coerce.number().int().min(0).default(0) }) },
-    async ({ actor, query: { q, classId, status, page } }) => {
+    { access: 'student.read', query: z.object({ q: z.string().trim().max(80).default(''), admissionNo: z.string().trim().toUpperCase().max(20).optional(), classId: z.uuid().optional(), status: z.enum(studentStatuses).optional(), page: z.coerce.number().int().min(0).default(0) }) },
+    async ({ actor, query: { q, admissionNo, classId, status, page } }) => {
       const where: Prisma.StudentWhereInput = {
         AND: [
           studentsFor(actor, 'student.read'),
           q ? { OR: [{ name: { contains: q, mode: 'insensitive' } }, { admissionNo: { startsWith: q.toUpperCase() } }] } : {},
+          admissionNo ? { admissionNo } : {},
           classId ? { classes: { some: { classId, to: null } } } : {},
           status ? { status } : {},
         ],

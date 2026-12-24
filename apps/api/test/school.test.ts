@@ -54,3 +54,11 @@ it('starts a new year: classes move up, one repeats, leavers finish', async () =
   await s.achieng.client.get(`${API}/students/${s.dennis}`).expect(200);
   await s.achieng.client.get(`${API}/students/${s.brian}`).expect(404);
 });
+
+it('finds the one student with an exact admission number', async () => {
+  const s = await buildSchool();
+  const names = async (query: string) => (await s.office.client.get(`${API}/students?${query}`).expect(200)).body.students.map((x: { name: string }) => x.name);
+  expect(await names('q=100')).toEqual(['Amina', 'Brian', 'Chebet']);
+  expect(await names('admissionNo=100')).toEqual([]);
+  expect(await names('admissionNo=1002')).toEqual(['Brian']);
+});
