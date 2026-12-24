@@ -18,7 +18,18 @@ const dummyHash = hashPassword(newToken());
 
 /** Works out what someone may do from their roles and from what they teach now. */
 export async function loadActor(user: Pick<Actor, 'id' | 'name' | 'email' | 'roles'>): Promise<Actor> {
-  return { ...user, held: [...user.roles], groupIds: [], classIds: [], departmentIds: [] };
+  // Leaving students still have to be cleared after the new year has started.
+  const inUse = { OR: [{ year: { current: true } }, { final: true }] };
+  const [groups, classes, departments] = await Promise.all([
+    db.teachingGroup.findMany({ where: { teacherId: user.id, stream: inUse }, select: { id: true, subjectId: true } }),
+    db.schoolClass.findMany({ where: { classTeacherId: user.id, stream: inUse }, select: { id: true } }),
+    db.department.findMany({ where: { headId: user.id }, select: { id: true } }),
+  ]);
+  const held: Actor['held'] = [...user.roles];
+  if (groups.length) held.push('teacher');
+  if (classes.length) held.push('class_teacher');
+  if (departments.length) held.push('head');
+  return { ...user, held, groups, classIds: classes.map((c) => c.id), departmentIds: departments.map((d) => d.id) };
 }
 
 /** Accepts anyone who gave the right password, even if a second factor is still missing. */

@@ -10,19 +10,20 @@ export interface Actor {
   email: string;
   roles: Role[];
   held: (Role | Position)[];
-  groupIds: string[];
+  /** What they teach now, and the leaving groups they still have to clear. */
+  groups: { id: string; subjectId: string }[];
   classIds: string[];
   departmentIds: string[];
 }
 
 export const scopes = (actor: Actor, permission: Permission): Scope[] => scopesFor(permission, actor.held);
 export const can = (actor: Actor, permission: Permission) => scopes(actor, permission).length > 0;
-export function must(actor: Actor, permission: Permission) {
-  if (!can(actor, permission)) throw new ApiError(403, 'not_allowed');
+export function must(actor: Actor, permission: Permission | Permission[]) {
+  if (![permission].flat().some((p) => can(actor, p))) throw new ApiError(403, 'not_allowed');
 }
 
-/** `public` needs no sign-in, `password` accepts someone who still lacks a second factor. */
-export type Access = Permission | 'public' | 'password';
+/** A list means any one of them. `public` needs no sign-in, `password` accepts someone who still lacks a second factor. */
+export type Access = Permission | Permission[] | 'public' | 'password';
 
 interface Context<B, Q> {
   req: Request;

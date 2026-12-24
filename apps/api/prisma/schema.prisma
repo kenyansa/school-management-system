@@ -35,6 +35,9 @@ model User {
   recoveryCodes RecoveryCode[]
   sessions      Session[]
   passwordLinks PasswordLink[]
+  classes       SchoolClass[]
+  groups        TeachingGroup[]
+  heads         Department[]
 
   @@map("users")
 }
@@ -91,4 +94,329 @@ model AuditLog {
   @@index([at])
   @@index([entity, entityId])
   @@map("audit_log")
+}
+
+/// One row.
+model Settings {
+  id            Int        @id @default(1)
+  schoolName    String     @default("Our School") @map("school_name")
+  address       String?
+  phone         String?
+  email         String?
+  motto         String?
+  loanDays      Int        @default(14) @map("loan_days")
+  loanLimit     Int        @default(3) @map("loan_limit")
+  maxRenewals   Int        @default(2) @map("max_renewals")
+  damagePercent Int        @default(50) @map("damage_percent")
+  /// Zero turns late fees off.
+  lateFeePerDay Int        @default(0) @map("late_fee_per_day")
+  closedDays    String[]   @map("closed_days")
+  examBody      String     @default("KNEC") @map("exam_body")
+  officeItems   String[]   @default(["School fees", "Boarding", "Games kit", "School identity card"]) @map("office_items")
+
+  @@map("settings")
+}
+
+model AcademicYear {
+  id       String   @id @default(uuid()) @db.Uuid
+  year     Int      @unique
+  current  Boolean  @default(false)
+  terms    Term[]
+  streams  Stream[]
+
+  @@map("academic_years")
+}
+
+model Term {
+  id       String       @id @default(uuid()) @db.Uuid
+  yearId   String       @map("year_id") @db.Uuid
+  year     AcademicYear @relation(fields: [yearId], references: [id])
+  number   Int
+  startsOn DateTime     @map("starts_on") @db.Date
+  endsOn   DateTime     @map("ends_on") @db.Date
+
+  @@unique([yearId, number])
+  @@map("terms")
+}
+
+/// A year group in one year, such as Grade 10 in 2027.
+model Stream {
+  id      String          @id @default(uuid()) @db.Uuid
+  yearId  String          @map("year_id") @db.Uuid
+  year    AcademicYear    @relation(fields: [yearId], references: [id])
+  name    String
+  level   Int
+  /// Students finish school after this one.
+  final   Boolean         @default(false)
+  classes SchoolClass[]
+  groups  TeachingGroup[]
+
+  @@unique([yearId, name])
+  @@map("streams")
+}
+
+model SchoolClass {
+  id             String            @id @default(uuid()) @db.Uuid
+  streamId       String            @map("stream_id") @db.Uuid
+  stream         Stream            @relation(fields: [streamId], references: [id])
+  name           String
+  classTeacherId String?           @map("class_teacher_id") @db.Uuid
+  classTeacher   User?             @relation(fields: [classTeacherId], references: [id])
+  members        ClassMembership[]
+  groups         TeachingGroup[]
+
+  @@unique([streamId, name])
+  @@map("classes")
+}
+
+model Department {
+  id       String    @id @default(uuid()) @db.Uuid
+  name     String    @unique
+  headId   String?   @map("head_id") @db.Uuid
+  head     User?     @relation(fields: [headId], references: [id])
+  subjects Subject[]
+
+  @@map("departments")
+}
+
+enum SubjectKind {
+  mathematics
+  language
+  other
+}
+
+model Subject {
+  id           String          @id @default(uuid()) @db.Uuid
+  code         String          @unique
+  name         String          @unique
+  departmentId String          @map("department_id") @db.Uuid
+  department   Department      @relation(fields: [departmentId], references: [id])
+  /// Only matters to overall grades that need Mathematics and a language.
+  kind         SubjectKind     @default(other)
+  lendsItems   Boolean         @default(true) @map("lends_items")
+  groups       TeachingGroup[]
+  titles       Title[]
+  loans        Loan[]
+  charges      Charge[]
+
+  @@map("subjects")
+}
+
+/// Students who sit together for a subject. With a class, its members always match the class.
+model TeachingGroup {
+  id        String        @id @default(uuid()) @db.Uuid
+  streamId  String        @map("stream_id") @db.Uuid
+  stream    Stream        @relation(fields: [streamId], references: [id])
+  classId   String?       @map("class_id") @db.Uuid
+  class     SchoolClass?  @relation(fields: [classId], references: [id])
+  subjectId String        @map("subject_id") @db.Uuid
+  subject   Subject       @relation(fields: [subjectId], references: [id])
+  teacherId String?       @map("teacher_id") @db.Uuid
+  teacher   User?         @relation(fields: [teacherId], references: [id])
+  name      String
+  members   GroupMember[]
+
+  @@unique([streamId, name])
+  @@index([teacherId])
+  @@map("teaching_groups")
+}
+
+model GroupMember {
+  groupId   String        @map("group_id") @db.Uuid
+  group     TeachingGroup @relation(fields: [groupId], references: [id])
+  studentId String        @map("student_id") @db.Uuid
+  student   Student       @relation(fields: [studentId], references: [id])
+
+  @@id([groupId, studentId])
+  @@index([studentId])
+  @@map("group_members")
+}
+
+enum Sex {
+  female
+  male
+}
+
+enum StudentStatus {
+  active
+  away
+  finished
+  transferred
+  withdrawn
+}
+
+model Student {
+  id          String            @id @default(uuid()) @db.Uuid
+  admissionNo String            @unique @map("admission_no")
+  name        String
+  sex         Sex
+  bornOn      DateTime?         @map("born_on") @db.Date
+  nationalNo  String?           @map("national_no")
+  pathway     String?
+  admittedOn  DateTime          @map("admitted_on") @db.Date
+  status      StudentStatus     @default(active)
+  leftOn      DateTime?         @map("left_on") @db.Date
+  leftReason  String?           @map("left_reason")
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  guardians   Guardian[]
+  consents    Consent[]
+  classes     ClassMembership[]
+  groups      GroupMember[]
+  loans       Loan[]
+  charges     Charge[]
+
+  @@index([name])
+  @@map("students")
+}
+
+model Guardian {
+  id              String  @id @default(uuid()) @db.Uuid
+  studentId       String  @map("student_id") @db.Uuid
+  student         Student @relation(fields: [studentId], references: [id])
+  name            String
+  phone           String
+  email           String?
+  relationship    String
+  receivesReports Boolean @default(true) @map("receives_reports")
+
+  @@index([studentId])
+  @@map("guardians")
+}
+
+model Consent {
+  id        String   @id @default(uuid()) @db.Uuid
+  studentId String   @map("student_id") @db.Uuid
+  student   Student  @relation(fields: [studentId], references: [id])
+  purpose   String
+  givenBy   String   @map("given_by")
+  givenOn   DateTime @map("given_on") @db.Date
+  proof     String
+
+  @@index([studentId])
+  @@map("consents")
+}
+
+/// Kept forever, so old reports still show the old class. One open row per student.
+model ClassMembership {
+  id        String      @id @default(uuid()) @db.Uuid
+  studentId String      @map("student_id") @db.Uuid
+  student   Student     @relation(fields: [studentId], references: [id])
+  classId   String      @map("class_id") @db.Uuid
+  class     SchoolClass @relation(fields: [classId], references: [id])
+  from      DateTime    @db.Date
+  to        DateTime?   @db.Date
+
+  @@index([studentId])
+  @@index([classId])
+  @@map("class_memberships")
+}
+
+enum ItemKind {
+  library
+  textbook
+}
+
+enum Condition {
+  new
+  good
+  worn
+  damaged
+}
+
+enum CopyState {
+  available
+  on_loan
+  lost
+  under_repair
+  retired
+}
+
+/// A book, dictionary, calculator or anything else that is lent.
+model Title {
+  id        String   @id @default(uuid()) @db.Uuid
+  kind      ItemKind
+  name      String
+  author    String?
+  isbn      String?
+  subjectId String?  @map("subject_id") @db.Uuid
+  subject   Subject? @relation(fields: [subjectId], references: [id])
+  /// Replacement price. A charge copies it, so later changes don't touch old charges.
+  price     Int?
+  copies    Copy[]
+
+  @@index([subjectId])
+  @@map("titles")
+}
+
+model Copy {
+  id        String    @id @default(uuid()) @db.Uuid
+  titleId   String    @map("title_id") @db.Uuid
+  title     Title     @relation(fields: [titleId], references: [id])
+  number    String    @unique
+  state     CopyState @default(available)
+  condition Condition @default(new)
+  loans     Loan[]
+
+  @@index([titleId, state])
+  @@map("copies")
+}
+
+enum LoanOutcome {
+  returned
+  damaged
+  lost
+}
+
+model Loan {
+  id           String       @id @default(uuid()) @db.Uuid
+  kind         ItemKind
+  copyId       String       @map("copy_id") @db.Uuid
+  copy         Copy         @relation(fields: [copyId], references: [id])
+  studentId    String       @map("student_id") @db.Uuid
+  student      Student      @relation(fields: [studentId], references: [id])
+  /// The loan belongs to the subject, so a new teacher takes over its open loans.
+  subjectId    String?      @map("subject_id") @db.Uuid
+  subject      Subject?     @relation(fields: [subjectId], references: [id])
+  issuedBy     String       @map("issued_by")
+  issuedOn     DateTime     @map("issued_on") @db.Date
+  dueOn        DateTime     @map("due_on") @db.Date
+  renewals     Int          @default(0)
+  conditionOut Condition    @map("condition_out")
+  conditionIn  Condition?   @map("condition_in")
+  outcome      LoanOutcome?
+  closedOn     DateTime?    @map("closed_on") @db.Date
+  charges      Charge[]
+
+  @@index([studentId])
+  @@index([copyId])
+  @@map("loans")
+}
+
+enum ChargeStatus {
+  open
+  /// Nothing left to pay. `waived` says how much of the amount was forgiven.
+  settled
+  cancelled
+}
+
+model Charge {
+  id          String       @id @default(uuid()) @db.Uuid
+  studentId   String       @map("student_id") @db.Uuid
+  student     Student      @relation(fields: [studentId], references: [id])
+  loanId      String       @map("loan_id") @db.Uuid
+  loan        Loan         @relation(fields: [loanId], references: [id])
+  kind        ItemKind
+  subjectId   String?      @map("subject_id") @db.Uuid
+  subject     Subject?     @relation(fields: [subjectId], references: [id])
+  description String
+  amount      Int
+  waived      Int          @default(0)
+  status      ChargeStatus @default(open)
+  /// Why it was cancelled.
+  note        String?
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  settledAt   DateTime?    @map("settled_at") @db.Timestamptz
+
+  @@index([studentId, status])
+  @@map("charges")
 }
