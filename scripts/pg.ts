@@ -2,6 +2,9 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 const versions = '/usr/lib/postgresql';
-/** Where the newest installed PostgreSQL keeps its programs. Empty means they are on the PATH. */
-const bin = existsSync(versions) ? join(versions, readdirSync(versions).sort((a, b) => Number(b) - Number(a))[0]!, 'bin') : '';
-export const pgTool = (name: string) => join(bin, name);
+const installed = existsSync(versions) ? readdirSync(versions).sort((a, b) => Number(b) - Number(a)) : [];
+/** A PostgreSQL program, from the wanted version if it is installed, else the newest. With no such folder, from the PATH. */
+export const pgTool = (name: string, major?: number) => {
+  const version = installed.find((v) => Number(v) === major) ?? installed[0];
+  return version ? join(versions, version, 'bin', name) : name;
+};

@@ -3,7 +3,7 @@ import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promise
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { backUp, checkNewest, readKey, restore } from '../src/lib/backup.ts';
+import { backUp, checkNewest, mustMatch, readKey, restore } from '../src/lib/backup.ts';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../src/generated/prisma/client.ts';
 import { db } from '../src/lib/db.ts';
@@ -30,9 +30,16 @@ it('writes an encrypted file that only its owner can read', async () => {
 it('leaves nothing behind when it fails, and keeps the older backups', async () => {
   const old = 'school-2020-01-01T000000Z.dump.enc';
   await writeFile(join(dir, old), '');
-  const missing = new URL(url);
-  missing.pathname = '/school_test_missing';
-  await expect(backUp({ url: missing.href, dir, key })).rejects.toThrow('pg_dump failed');
+  // Someone who can connect but may not read the tables.
+  const outsider = new URL(url);
+  outsider.username = `backup_outsider_${process.env.VITEST_POOL_ID}`;
+  await db.$executeRawUnsafe(`DROP ROLE IF EXISTS ${outsider.username}`);
+  await db.$executeRawUnsafe(`CREATE ROLE ${outsider.username} LOGIN PASSWORD '${outsider.password}'`);
+  try {
+    await expect(backUp({ url: outsider.href, dir, key })).rejects.toThrow('pg_dump failed');
+  } finally {
+    await db.$executeRawUnsafe(`DROP ROLE ${outsider.username}`);
+  }
   expect(await readdir(dir)).toEqual([old]);
 });
 
@@ -86,4 +93,9 @@ it('checks the newest backup, and notices a wrong key or one changed byte', asyn
   await writeFile(file, bytes);
   await expect(check()).rejects.toThrow('damaged');
   expect(await db.$queryRaw`SELECT datname FROM pg_database WHERE datname LIKE 'school_restore_check_%'`).toEqual([]);
+});
+
+it('refuses programs newer than the server, naming what to install', () => {
+  expect(() => mustMatch('pg_restore', 'pg_restore (PostgreSQL) 18.1', 16)).toThrow('Install postgresql-client-16');
+  mustMatch('pg_restore', 'pg_restore (PostgreSQL) 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)', 16);
 });

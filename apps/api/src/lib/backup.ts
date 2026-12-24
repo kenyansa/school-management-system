@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { mkdir, mkdtemp, open, readdir, rename, rm } from 'node:fs/promises';
@@ -33,6 +33,20 @@ export const finished = (child: ReturnType<typeof spawn>, name: string) =>
     child.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`${name} failed (exit code ${code})`))));
   });
 
+const connect = (url: string) => new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+
+/** What a newer pg_dump or pg_restore writes can be unreadable to an older server, so the versions must match. */
+export function mustMatch(tool: string, version: string, server: number) {
+  const major = Number(/\d+/.exec(version)?.[0]);
+  if (major > server) throw new Error(`${tool} is version ${major} but the database is version ${server}. Install postgresql-client-${server}`);
+}
+async function toolFor(db: PrismaClient, name: 'pg_dump' | 'pg_restore') {
+  const [row] = await db.$queryRaw<{ major: number }[]>`SELECT current_setting('server_version_num')::int / 10000 AS major`;
+  const path = pgTool(name, row!.major);
+  mustMatch(name, execFileSync(path, ['--version']).toString(), row!.major);
+  return path;
+}
+
 const takenAt = (name: string) => {
   const m = NAME.exec(name);
   return m ? Date.parse(`${m[1]}T${m[2]}:${m[3]}:${m[4]}Z`) : null;
@@ -43,13 +57,15 @@ export const listBackups = async (dir: string) => (await readdir(dir)).filter((f
 
 /** Saves one encrypted backup, then removes backups older than 30 days. */
 export async function backUp({ url, dir, key, now = new Date() }: { url: string; dir: string; key: Buffer; now?: Date }) {
+  const db = connect(url);
+  const tool = await toolFor(db, 'pg_dump').finally(() => db.$disconnect());
   await mkdir(dir, { recursive: true, mode: 0o700 });
   const name = `school-${now.toISOString().slice(0, 19).replaceAll(':', '')}Z.dump.enc`;
   const part = join(dir, `${name}.part`);
   const nonce = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', key, nonce);
   try {
-    const dump = spawn(pgTool('pg_dump'), ['--format=custom', '--no-owner', '--no-privileges'], { env: pgEnv(url), stdio: ['ignore', 'pipe', 'inherit'] });
+    const dump = spawn(tool, ['--format=custom', '--no-owner', '--no-privileges'], { env: pgEnv(url), stdio: ['ignore', 'pipe', 'inherit'] });
     await Promise.all([
       finished(dump, 'pg_dump'),
       pipeline(
@@ -91,19 +107,23 @@ async function decrypt(file: string, key: Buffer, target: string) {
   });
 }
 
-const connect = (url: string) => new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
-
 /** Puts a backup into an empty database. It restores everything or nothing. */
 export async function restore({ file, url, key }: { file: string; url: string; key: Buffer }) {
   const db = connect(url);
-  const [found] = await db.$queryRaw<{ tables: number }[]>`SELECT count(*)::int AS tables FROM pg_tables WHERE schemaname = 'public'`.finally(() => db.$disconnect());
-  if (found!.tables) throw new Error('That database is not empty. Restore into a new one');
+  let tool: string;
+  try {
+    const [found] = await db.$queryRaw<{ tables: number }[]>`SELECT count(*)::int AS tables FROM pg_tables WHERE schemaname = 'public'`;
+    if (found!.tables) throw new Error('That database is not empty. Restore into a new one');
+    tool = await toolFor(db, 'pg_restore');
+  } finally {
+    await db.$disconnect();
+  }
   const dir = await mkdtemp(join(tmpdir(), 'school-restore-'));
   try {
     const plain = join(dir, 'plain.dump');
     await decrypt(file, key, plain);
     const env = pgEnv(url);
-    await finished(spawn(pgTool('pg_restore'), ['--single-transaction', '--exit-on-error', '--no-owner', '--no-privileges', `--dbname=${env.PGDATABASE}`, plain], { env, stdio: ['ignore', 'ignore', 'inherit'] }), 'pg_restore');
+    await finished(spawn(tool, ['--single-transaction', '--exit-on-error', '--no-owner', '--no-privileges', `--dbname=${env.PGDATABASE}`, plain], { env, stdio: ['ignore', 'ignore', 'inherit'] }), 'pg_restore');
   } finally {
     await rm(dir, { recursive: true });
   }
