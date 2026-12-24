@@ -144,3 +144,35 @@ test('one student who leaves early gets a checklist', async ({ browser }) => {
   // Their books are still out, so this isn't clear yet.
   await expect(office.getByText('Not returned:').first()).toBeVisible();
 });
+
+test('marks are pasted from a spreadsheet', async ({ browser }) => {
+  const teacher = await as(browser, 'achieng');
+  await teacher.goto('/exams');
+  await teacher.getByRole('link', { name: /^Grade 10, Term 3/ }).first().click();
+  await teacher.getByRole('link', { name: 'Grade 10 East English' }).click();
+  const [first, second] = [teacher.getByRole('row').nth(1), teacher.getByRole('row').nth(2)];
+  const number = async (r: typeof first) => /\b\d{4}\b/.exec(await r.getByRole('cell').first().innerText())![0];
+  const [a, b] = [await number(first), await number(second)];
+  await first.getByRole('textbox').nth(1).fill('50');
+  await first.getByRole('textbox').nth(1).press('Enter');
+  await expect(first).toContainText('Saved');
+
+  await teacher.getByText('Paste marks from a spreadsheet').click();
+  const cells = teacher.getByLabel('Pasted cells');
+  await cells.fill(`${a}\t99\t70`);
+  await teacher.getByRole('button', { name: 'Check' }).click();
+  await expect(teacher.getByRole('alert')).toContainText('99 is more than 40');
+  await expect(teacher.getByRole('button', { name: 'Save these marks' })).toHaveCount(0);
+
+  await cells.fill(`Name\tAdm no\tEnd of term exam\tMid-term test\nSecond\t${b}\tA\t22\nFirst\t${a}\t70\t31.5`);
+  await teacher.getByRole('button', { name: 'Check' }).click();
+  await expect(teacher.getByText('4 marks for 2 students.')).toBeVisible();
+  await expect(teacher.getByText('End of term exam: 50 becomes 70')).toBeVisible();
+  await teacher.getByRole('button', { name: 'Save these marks' }).click();
+  await expect(teacher.getByText('4 marks saved.')).toBeVisible();
+  // Still there after loading the page again.
+  await teacher.reload();
+  await expect(first.getByRole('textbox').nth(0)).toHaveValue('31.5');
+  await expect(first.getByRole('textbox').nth(1)).toHaveValue('70');
+  await expect(second.getByRole('textbox').nth(1)).toHaveValue('A');
+});
