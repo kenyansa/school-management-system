@@ -209,3 +209,35 @@ test('a report comment starts from a saved one', async ({ browser }) => {
   await expect(principal.getByRole('heading', { name: 'Saved comments' })).toBeVisible();
   await expect(row(principal, 'chairs the science club')).toHaveCount(0);
 });
+
+test('a stand-in writes comments while the class teacher is away', async ({ browser }) => {
+  const teacher = await as(browser, 'otieno');
+  await teacher.goto('/exams');
+  await teacher.getByRole('link', { name: /^Grade 10, Term 3/ }).first().click();
+  await expect(teacher.getByRole('heading', { name: 'Marks' })).toBeVisible();
+  const reports = row(teacher, 'Print report cards').filter({ hasText: 'Grade 10 East' });
+  await expect(reports).toHaveCount(0);
+
+  const principal = await as(browser, 'principal');
+  await principal.goto('/stand-ins');
+  await principal.getByRole('combobox', { name: /^Class/ }).selectOption({ label: 'Grade 10 East (Esther Nafula)' });
+  await principal.getByRole('combobox', { name: /^Stand-in/ }).selectOption({ label: 'Peter Otieno' });
+  await principal.getByLabel('Last day').fill(await principal.getByLabel('First day').inputValue());
+  await principal.getByRole('button', { name: 'Name stand-in' }).click();
+  await expect(row(principal, 'for Esther Nafula')).toContainText('Active');
+
+  await teacher.reload();
+  await reports.getByRole('link', { name: 'Comments' }).click();
+  await expect(teacher.getByRole('heading', { name: 'Report comments' })).toBeVisible();
+  const comment = teacher.getByLabel('Your comment').nth(2);
+  await comment.fill('Written by the stand-in.');
+  await teacher.getByRole('button', { name: 'Save draft' }).nth(2).click();
+  await expect(teacher.getByRole('button', { name: 'Save draft' }).nth(2)).toBeEnabled();
+  await teacher.reload();
+  await expect(comment).toHaveValue('Written by the stand-in.');
+
+  await principal.getByRole('button', { name: 'End now' }).click();
+  await expect(row(principal, 'for Esther Nafula')).toContainText('Ended');
+  await teacher.reload();
+  await expect(teacher.getByLabel('Your comment')).toHaveCount(0);
+});
