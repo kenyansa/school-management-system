@@ -210,7 +210,7 @@ export function ResultsPage() {
   const summary = useLoad<{ bands: string[]; stream: Stat; classes: (Stat & { name: string })[] }>(`/exams/${id}/summary`);
   const stream = structure.data?.streams.find((s) => exam.data?.sheets.some((x) => s.groups.some((g) => g.id === x.groupId)));
   return (
-    <Page title={exam.data ? `${exam.data.name}: results` : 'Results'} actions={<Link className="btn-quiet" to={`/exams/${id}`}>Back</Link>}>
+    <Page title={exam.data ? `${exam.data.name}: results` : 'Results'} actions={<><a className="btn-quiet" href={`/api/v1/exams/${id}/results.csv${classId ? `?classId=${classId}` : ''}`}>Download for Excel</a><Link className="btn-quiet" to={`/exams/${id}`}>Back</Link></>}>
       <Loaded from={summary}>
         {(s) => (
           <Panel title="Each subject">

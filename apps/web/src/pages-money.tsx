@@ -152,7 +152,7 @@ export function DebtsPage() {
   const can = useCan();
   const from = useLoad<DebtRow[]>('/debts');
   return (
-    <Page title="Money owed" intro="Follow these up with the family. Agree a date, or ask the principal for a waiver if they are in difficulty.">
+    <Page title="Money owed" intro="Follow these up with the family. Agree a date, or ask the principal for a waiver if they are in difficulty." actions={<a className="btn-quiet" href="/api/v1/debts.csv">Download for Excel</a>}>
       <Loaded from={from}>
         {(rows) => (
           <Panel title={`${formatKes(rows.reduce((sum, r) => sum + r.owed, 0))} from ${rows.length} students`}>

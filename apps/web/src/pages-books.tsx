@@ -86,9 +86,10 @@ export function LibraryPage() {
 export function LoansPage() {
   const query = new URLSearchParams(location.search);
   const [view, setView] = useState(query.get('lost') ? 'lost' : query.get('overdue') ? 'overdue' : 'out');
-  const from = useLoad<(Loan & { student: StudentSummary })[]>(`/loans?${view === 'lost' ? 'lost=1' : view === 'overdue' ? 'overdue=1' : ''}`);
+  const filter = view === 'lost' ? 'lost=1' : view === 'overdue' ? 'overdue=1' : '';
+  const from = useLoad<(Loan & { student: StudentSummary })[]>(`/loans?${filter}`);
   return (
-    <Page title="On loan">
+    <Page title="On loan" actions={<a className="btn-quiet" href={`/api/v1/loans.csv?${filter}`}>Download for Excel</a>}>
       <Panel>
         <Field label="Show" className="max-w-xs"><select className="field" value={view} onChange={(e) => setView(e.target.value)}><Options items={[{ id: 'out', name: 'Everything on loan' }, { id: 'overdue', name: 'Overdue' }, { id: 'lost', name: 'Lost' }]} /></select></Field>
         <Loaded from={from}>{(loans) => <Table head={['Student', 'Item', 'Due', '']} rows={loans.map((l) => ({ key: l.id, cells: [<StudentLink student={l.student} />, `${l.title} (${l.number})`, <>{showDay(l.dueOn)} {l.overdue && <Badge value="overdue" />}</>, <LoanActions loan={l} reload={from.reload} />] }))} empty="Nothing to show." />}</Loaded>
