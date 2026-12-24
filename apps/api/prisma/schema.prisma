@@ -275,6 +275,10 @@ model Student {
   comments    ReportComment[]
   activities  StudentActivity[]
   reports     ReportVersion[]
+  payments    Payment[]
+  agreements  DebtAgreement[]
+  clearance   Clearance?
+  certificate Certificate?
 
   @@index([name])
   @@map("students")
@@ -427,6 +431,8 @@ model Charge {
   note        String?
   createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz
   settledAt   DateTime?    @map("settled_at") @db.Timestamptz
+  payments    PaymentCharge[]
+  waivers     Waiver[]
 
   @@index([studentId, status])
   @@map("charges")
@@ -594,4 +600,193 @@ model ReportVersion {
   @@unique([examId, studentId, version])
   @@index([studentId])
   @@map("report_versions")
+}
+
+enum PaymentMethod {
+  /// A prompt sent to a phone.
+  prompt
+  /// An M-Pesa code typed in by finance.
+  manual
+}
+
+enum PaymentStatus {
+  /// A prompt waits for its result; a manual payment waits for a second person.
+  pending
+  paid
+  failed
+  /// Someone has to look: no answer, a wrong amount, or money with nothing left to pay.
+  review
+  reversed
+}
+
+model Payment {
+  id                String          @id @default(uuid()) @db.Uuid
+  number            Int             @unique @default(autoincrement())
+  studentId         String          @map("student_id") @db.Uuid
+  student           Student         @relation(fields: [studentId], references: [id])
+  method            PaymentMethod
+  amount            Int
+  phone             String?
+  status            PaymentStatus   @default(pending)
+  reason            String?
+  /// Set once a payment in review has been dealt with.
+  resolvedAt        DateTime?       @map("resolved_at") @db.Timestamptz
+  note              String?
+  callbackTokenHash String?         @unique @map("callback_token_hash")
+  checkoutRequestId String?         @unique @map("checkout_request_id")
+  receipt           String?         @unique
+  receivedAmount    Int?            @map("received_amount")
+  nextCheckAt       DateTime?       @map("next_check_at") @db.Timestamptz
+  startedById       String          @map("started_by_id") @db.Uuid
+  startedBy         String          @map("started_by")
+  confirmedBy       String?         @map("confirmed_by")
+  paidAt            DateTime?       @map("paid_at") @db.Timestamptz
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  charges           PaymentCharge[]
+  messages          MpesaMessage[]
+  refunds           Refund[]
+
+  @@index([studentId])
+  @@index([nextCheckAt])
+  @@index([phone, createdAt])
+  @@map("payments")
+}
+
+model PaymentCharge {
+  paymentId String  @map("payment_id") @db.Uuid
+  payment   Payment @relation(fields: [paymentId], references: [id])
+  chargeId  String  @map("charge_id") @db.Uuid
+  charge    Charge  @relation(fields: [chargeId], references: [id])
+  amount    Int
+  /// True while this attempt could still take money. One per charge.
+  open      Boolean @default(true)
+
+  @@id([paymentId, chargeId])
+  @@index([chargeId])
+  @@map("payment_charges")
+}
+
+/// Everything M-Pesa sent, as it arrived.
+model MpesaMessage {
+  id         String   @id @default(uuid()) @db.Uuid
+  paymentId  String   @map("payment_id") @db.Uuid
+  payment    Payment  @relation(fields: [paymentId], references: [id])
+  payload    Json
+  receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz
+
+  @@index([paymentId])
+  @@map("mpesa_messages")
+}
+
+/// Money sent back outside this system, recorded afterwards.
+model Refund {
+  id         String   @id @default(uuid()) @db.Uuid
+  paymentId  String   @map("payment_id") @db.Uuid
+  payment    Payment  @relation(fields: [paymentId], references: [id])
+  amount     Int
+  receipt    String   @unique
+  note       String
+  recordedBy String   @map("recorded_by")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([paymentId])
+  @@map("refunds")
+}
+
+enum WaiverStatus {
+  pending
+  approved
+  rejected
+}
+
+model Waiver {
+  id            String       @id @default(uuid()) @db.Uuid
+  chargeId      String       @map("charge_id") @db.Uuid
+  charge        Charge       @relation(fields: [chargeId], references: [id])
+  amount        Int
+  reason        String
+  hardship      Boolean      @default(false)
+  status        WaiverStatus @default(pending)
+  requestedById String       @map("requested_by_id") @db.Uuid
+  requestedBy   String       @map("requested_by")
+  decidedBy     String?      @map("decided_by")
+  note          String?
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([chargeId])
+  @@map("waivers")
+}
+
+enum AgreementReason {
+  financial_difficulty
+  disputed
+  other
+}
+
+/// What was agreed about money still owed. The debt itself stays open.
+model DebtAgreement {
+  id         String          @id @default(uuid()) @db.Uuid
+  studentId  String          @map("student_id") @db.Uuid
+  student    Student         @relation(fields: [studentId], references: [id])
+  owed       Int
+  reason     AgreementReason
+  promiseOn  DateTime?       @map("promise_on") @db.Date
+  note       String?
+  recordedBy String          @map("recorded_by")
+  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([studentId])
+  @@map("debt_agreements")
+}
+
+enum ClearanceState {
+  open
+  cleared
+  closed_with_debt
+}
+
+model Clearance {
+  id          String           @id @default(uuid()) @db.Uuid
+  studentId   String           @unique @map("student_id") @db.Uuid
+  student     Student          @relation(fields: [studentId], references: [id])
+  state       ClearanceState   @default(open)
+  /// The school's list on the day clearance was opened.
+  officeItems String[]         @map("office_items")
+  note        String?
+  decidedBy   String?          @map("decided_by")
+  decidedAt   DateTime?        @map("decided_at") @db.Timestamptz
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  checks      ClearanceCheck[]
+
+  @@map("clearances")
+}
+
+/// Only what a person confirmed. Everything else is worked out from loans and charges.
+model ClearanceCheck {
+  clearanceId String    @map("clearance_id") @db.Uuid
+  clearance   Clearance @relation(fields: [clearanceId], references: [id])
+  /// A subject's id or an office item's name.
+  key         String
+  note        String?
+  checkedBy   String    @map("checked_by")
+  at          DateTime  @default(now()) @db.Timestamptz
+
+  @@id([clearanceId, key])
+  @@map("clearance_checks")
+}
+
+/// There is deliberately nothing here that could hold a certificate back: the law forbids it.
+model Certificate {
+  studentId      String    @id @map("student_id") @db.Uuid
+  student        Student   @relation(fields: [studentId], references: [id])
+  number         String    @unique
+  receivedOn     DateTime  @map("received_on") @db.Date
+  collectedOn    DateTime? @map("collected_on") @db.Date
+  collectedBy    String?   @map("collected_by")
+  idSeen         String?   @map("id_seen")
+  permissionNote String?   @map("permission_note")
+  owedThen       Int?      @map("owed_then")
+  recordedBy     String?   @map("recorded_by")
+
+  @@map("certificates")
 }

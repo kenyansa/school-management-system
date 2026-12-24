@@ -54,6 +54,8 @@ export const requireUser = [requirePassword, requireSecondFactor];
 
 /** CSRF protection on top of the SameSite cookie: changes must come from our own site. */
 export const requireSameOrigin: RequestHandler = (req, _res, next) => {
+  // M-Pesa sends no origin. Its address holds a secret instead.
+  if (req.path.startsWith('/mpesa/callback/')) return next();
   const isRead = req.method === 'GET' || req.method === 'HEAD';
   if (!isRead && req.get('origin') !== new URL(config.WEB_ORIGIN).origin) throw new ApiError(403, 'bad_origin');
   next();

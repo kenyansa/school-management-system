@@ -7,8 +7,10 @@ import { ApiError, errorHandler } from './lib/errors.ts';
 import { mount, route, type Route } from './lib/route.ts';
 import { authRoutes, requirePassword, requireSameOrigin, requireUser } from './modules/auth.ts';
 import { passwordRoutes } from './modules/passwords.ts';
+import { clearanceRoutes } from './modules/clearance.ts';
 import { examRoutes } from './modules/exams.ts';
 import { itemRoutes } from './modules/items.ts';
+import { paymentRoutes } from './modules/payments.ts';
 import { schoolRoutes } from './modules/school.ts';
 import { staffRoutes } from './modules/staff.ts';
 import { studentRoutes } from './modules/students.ts';
@@ -20,7 +22,7 @@ const health = route('get', '/health', { access: 'public' }, async () => {
 });
 
 /** Every route of the API. The tests read this list, so a new route is checked automatically. */
-export const allRoutes = (): Route[] => [health, ...authRoutes(), ...passwordRoutes(), ...twoFactorRoutes, ...staffRoutes, ...schoolRoutes, ...studentRoutes, ...itemRoutes, ...examRoutes];
+export const allRoutes = (): Route[] => [health, ...authRoutes(), ...passwordRoutes(), ...twoFactorRoutes, ...staffRoutes, ...schoolRoutes, ...studentRoutes, ...itemRoutes, ...examRoutes, ...paymentRoutes(), ...clearanceRoutes];
 
 /** Builds a fresh app, with its own rate-limit counters. */
 export function createApp() {

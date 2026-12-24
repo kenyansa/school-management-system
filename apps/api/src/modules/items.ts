@@ -311,7 +311,8 @@ export const itemRoutes = [
  */
 async function cancelCharge(tx: Tx, where: { loanId: string }, note: string) {
   const charges = await tx.$queryRaw<{ id: string; status: string; paid: boolean }[]>`
-    SELECT id::text, status::text, amount > waived AS paid FROM charges WHERE loan_id = ${where.loanId}::uuid FOR UPDATE`;
+    SELECT id::text, status::text, amount > waived AS paid FROM charges WHERE loan_id = ${where.loanId}::uuid ORDER BY id FOR UPDATE`;
+  if (await tx.paymentCharge.count({ where: { open: true, chargeId: { in: charges.map((c) => c.id) } } })) throw new ApiError(409, 'payment_in_progress');
   await tx.charge.updateMany({ where: { ...where, status: 'open' }, data: { status: 'cancelled', note } });
   return charges.some((c) => c.status === 'settled' && c.paid);
 }

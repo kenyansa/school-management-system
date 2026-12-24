@@ -106,3 +106,27 @@ export const issueInput = z.object({
 export const returnInput = z.object({ copyNumber, condition: z.enum(conditions), charge: z.boolean().default(false), expectedStudentId: id.optional() });
 export const noteInput = z.object({ note: text(300) });
 export const replaceInput = z.object({ condition: z.enum(conditions).default('new'), note: optionalText(300) });
+
+export const paymentReasons = ['not_sent', 'cancelled', 'wrong_pin', 'insufficient_funds', 'no_response', 'declined', 'no_answer', 'wrong_amount', 'already_paid', 'charge_changed', 'rejected'] as const;
+export type PaymentReason = (typeof paymentReasons)[number];
+/** M-Pesa's own code for a transaction, such as TLK4ABC123. */
+export const mpesaCode = z.string().trim().toUpperCase().regex(/^[A-Z0-9]{8,14}$/, 'Enter the M-Pesa code from the message');
+const chargeIds = z.array(id).min(1).max(20).transform((ids) => [...new Set(ids)]);
+export const promptInput = z.object({ studentId: id, chargeIds, phone });
+export const manualPaymentInput = z.object({ studentId: id, chargeIds, receipt: mpesaCode });
+export const refundInput = z.object({ amount: z.number().int().min(1), receipt: mpesaCode, note: text(300) });
+export const waiverInput = z.object({ amount: z.number().int().min(1), reason: text(400), hardship: z.boolean().default(false) });
+export const waiverDecisionInput = z.object({ approve: z.boolean(), note: optionalText(300) });
+
+export const agreementReasons = ['financial_difficulty', 'disputed', 'other'] as const;
+/** What the family and school agreed about money still owed. */
+export const agreementInput = z.object({ reason: z.enum(agreementReasons), promiseOn: day.nullish(), note: optionalText(400) });
+export const clearanceDecisionInput = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('clear') }),
+  z.object({ action: z.literal('close_with_debt'), agreement: agreementInput }),
+  z.object({ action: z.literal('reopen'), note: text(300) }),
+]);
+export const certificateInput = z.object({ admissionNo: studentInput.shape.admissionNo, number: text(40), receivedOn: day });
+export const collectInput = z
+  .object({ on: day, collectedBy: text(), isStudent: z.boolean(), idSeen: text(60), permissionNote: optionalText(300), agreement: agreementInput.nullish() })
+  .refine((c) => c.isStudent || c.permissionNote, { path: ['permissionNote'], message: "Someone else needs the student's written permission" });

@@ -16,7 +16,7 @@ beforeAll(async () => {
 
 it('has only these public routes', () => {
   expect(routes.filter((r) => r.access === 'public').map((r) => r.path)).toEqual([
-    '/health', '/auth/login', '/auth/forgot', '/auth/link', '/auth/password',
+    '/health', '/auth/login', '/auth/forgot', '/auth/link', '/auth/password', '/mpesa/callback/:token',
   ]);
 });
 
