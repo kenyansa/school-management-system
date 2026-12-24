@@ -1,5 +1,5 @@
-/** Reads CSV text, including quoted cells with commas, quotes and line breaks. */
-export function parseCsv(text: string): string[][] {
+/** Reads CSV text, or cells copied from a spreadsheet when the separator is a tab. Handles quoted cells with commas, quotes and line breaks. */
+export function parseCsv(text: string, separator = ','): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = '';
@@ -12,7 +12,7 @@ export function parseCsv(text: string): string[][] {
       else if (source[i + 1] === '"') (cell += '"'), i++;
       else quoted = false;
     } else if (c === '"') quoted = true;
-    else if (c === ',') row.push(cell), (cell = '');
+    else if (c === separator) row.push(cell), (cell = '');
     else if (c === '\n') row.push(cell), rows.push(row), (row = []), (cell = '');
     else if (c !== '\r') cell += c;
   }
