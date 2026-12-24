@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { formatKes } from '@school/shared';
 import { api, useLoad } from './api.ts';
 import { AgreementFields, agreementFrom } from './pages-money.tsx';
-import { StudentLink } from './pages-students.tsx';
+import { studentByNumber, StudentLink } from './pages-students.tsx';
 import { useCan, useStructure, type StudentSummary } from './session.tsx';
 import { ActionButton, ActionForm, Alert, Badge, Field, Loaded, Options, Page, Panel, showDay, Table, todayInNairobi } from './ui.tsx';
 
@@ -15,6 +15,7 @@ const stateNames: Record<string, string> = { open: 'In departments', with_office
 export function ClearancesPage() {
   const can = useCan();
   const structure = useStructure();
+  const go = useNavigate();
   const from = useLoad<Clearance[]>('/clearances');
   const [show, setShow] = useState('todo');
   const office = can('clearance.office');
@@ -22,11 +23,23 @@ export function ClearancesPage() {
   return (
     <Page title="Clearance" intro="Lines clear by themselves when books come back or charges are paid." actions={office && <Link className="btn-quiet" to="/certificates">Certificates</Link>}>
       {office && (
-        <Panel title="Open clearance for a stream">
-          <ActionForm submit="Open" done="Opened for everyone in that stream." onSend={async (v) => { await api('/clearances', 'POST', { streamId: v.streamId }); await from.reload(); }}>
-            <Field label="Stream" className="max-w-xs"><select name="streamId" className="field" required><Options items={[...(structure.data?.streams ?? [])].reverse()} /></select></Field>
-          </ActionForm>
-        </Panel>
+        <div className="grid items-start gap-5 lg:grid-cols-2">
+          <Panel title="Open clearance for a stream">
+            <ActionForm submit="Open" done="Opened for everyone in that stream." onSend={async (v) => { await api('/clearances', 'POST', { streamId: v.streamId }); await from.reload(); }}>
+              <Field label="Stream" className="max-w-xs"><select name="streamId" className="field" required><Options items={[...(structure.data?.streams ?? [])].reverse()} /></select></Field>
+            </ActionForm>
+          </Panel>
+          <Panel title="Open clearance for one student">
+            <ActionForm submit="Open checklist" onSend={async (v) => {
+              const { id } = await studentByNumber(v.admissionNo!);
+              // Opening it twice is harmless: the checklist already there is kept.
+              await api('/clearances', 'POST', { studentId: id });
+              await go(`/clearances/${id}`);
+            }}>
+              <Field label="Admission number" help="For someone leaving early, such as a transfer." className="max-w-xs"><input name="admissionNo" className="field uppercase" autoComplete="off" required /></Field>
+            </ActionForm>
+          </Panel>
+        </div>
       )}
       <Panel>
         <Field label="Show" className="max-w-xs"><select className="field" value={show} onChange={(e) => setShow(e.target.value)}><Options items={[{ id: 'todo', name: 'Something to sort out' }, { id: 'all', name: 'Everyone' }, ...Object.entries(stateNames).map(([id, name]) => ({ id, name }))]} /></select></Field>
