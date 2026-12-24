@@ -27,6 +27,8 @@ Without SMTP settings, emails such as invitations are saved in `var/mail`.
 
 `npm run typecheck` and `npm test` check everything. Tests use their own databases, whose names start with `school_test`.
 
+`npm run test:browser` goes through the main journeys in a real browser: sign-in, publishing, textbooks, payments, clearance and certificates. Run `npx playwright install chromium` once first.
+
 ## M-Pesa
 
 Put the school's own Daraja keys in `.env` (`DARAJA_CONSUMER_KEY`, `DARAJA_CONSUMER_SECRET`, `DARAJA_SHORTCODE`, `DARAJA_PASSKEY`) and restart. Never commit them. Without keys, prompts are off and finance records payments by hand.
@@ -48,6 +50,8 @@ To run it every night at 01:00, add this with `crontab -e`:
 ```
 0 1 * * * cd /path/to/school-management && npm run backup && npm run backup:check
 ```
+
+Backups need PostgreSQL programs of the same version as the database server, such as `postgresql-client-16` for version 16.
 
 To recover: create an empty database, point `DATABASE_URL` at it, restore, then run `npm run db:migrate`.
 
