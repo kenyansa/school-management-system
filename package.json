@@ -12,6 +12,8 @@
     "db:sample": "npm run db:sample -w @school/api",
     "user:create": "npm run user:create -w @school/api --",
     "backup": "npm run backup -w @school/api",
+    "backup:check": "npm run backup:check -w @school/api",
+    "restore": "npm run restore -w @school/api --",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "build": "npm run build -w @school/web"

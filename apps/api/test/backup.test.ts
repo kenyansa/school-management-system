@@ -3,7 +3,10 @@ import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promise
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { backUp, readKey } from '../src/lib/backup.ts';
+import { backUp, checkNewest, readKey, restore } from '../src/lib/backup.ts';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from '../src/generated/prisma/client.ts';
+import { db } from '../src/lib/db.ts';
 import { buildSchool } from './helpers.ts';
 
 const url = process.env.DATABASE_URL!;
@@ -42,4 +45,45 @@ it('keeps 30 days and never touches other files', async () => {
 
 it('refuses a weak or missing key', () => {
   for (const bad of [undefined, '', 'secret']) expect(() => readKey(bad)).toThrow('BACKUP_KEY');
+});
+
+it('restores every row and rule into an empty database', async () => {
+  await buildSchool();
+  const { file } = await backUp({ url, dir, key });
+  const name = `school_test_restore_${process.env.VITEST_POOL_ID}`;
+  const target = new URL(url);
+  target.pathname = `/${name}`;
+  await db.$executeRawUnsafe(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
+  await db.$executeRawUnsafe(`CREATE DATABASE "${name}" TEMPLATE template0`);
+  const copy = new PrismaClient({ adapter: new PrismaPg({ connectionString: target.href }) });
+  try {
+    await restore({ file, url: target.href, key });
+    const tables = await db.$queryRaw<{ name: string }[]>`SELECT tablename AS name FROM pg_tables WHERE schemaname = 'public' ORDER BY 1`;
+    expect(tables.length).toBeGreaterThan(20);
+    for (const { name: table } of tables) {
+      const rows = (client: PrismaClient) => client.$queryRawUnsafe(`SELECT md5(coalesce(string_agg(t::text, '|' ORDER BY t::text), '')) AS sum FROM "${table}" t`);
+      expect([table, await rows(copy)]).toEqual([table, await rows(db)]);
+    }
+    // The audit log still can't be rewritten.
+    await copy.auditLog.create({ data: { actor: 'test', action: 'a', entity: 'b' } });
+    await expect(copy.auditLog.deleteMany()).rejects.toThrow();
+    // A database with anything in it is never overwritten.
+    await expect(restore({ file, url: target.href, key })).rejects.toThrow('not empty');
+  } finally {
+    await copy.$disconnect();
+    await db.$executeRawUnsafe(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
+  }
+});
+
+it('checks the newest backup, and notices a wrong key or one changed byte', async () => {
+  await buildSchool();
+  const { file } = await backUp({ url, dir, key });
+  const check = (k = key) => checkNewest({ url, dir, key: k });
+  expect(await check()).toMatchObject({ students: await db.student.count(), users: await db.user.count() });
+  await expect(check(randomBytes(32))).rejects.toThrow('damaged');
+  const bytes = await readFile(file);
+  bytes[bytes.length >> 1]! ^= 1;
+  await writeFile(file, bytes);
+  await expect(check()).rejects.toThrow('damaged');
+  expect(await db.$queryRaw`SELECT datname FROM pg_database WHERE datname LIKE 'school_restore_check_%'`).toEqual([]);
 });

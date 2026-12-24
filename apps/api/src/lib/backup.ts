@@ -1,9 +1,12 @@
 import { spawn } from 'node:child_process';
-import { createCipheriv, randomBytes } from 'node:crypto';
-import { createWriteStream } from 'node:fs';
-import { mkdir, readdir, rename, rm } from 'node:fs/promises';
+import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import { createReadStream, createWriteStream } from 'node:fs';
+import { mkdir, mkdtemp, open, readdir, rename, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from '../generated/prisma/client.ts';
 import { pgTool } from '../../../../scripts/pg.ts';
 
 // A backup file: this mark, a 12-byte nonce, the encrypted pg_dump, then a 16-byte tag that proves nothing changed.
@@ -70,4 +73,67 @@ export async function backUp({ url, dir, key, now = new Date() }: { url: string;
   const old = (await listBackups(dir)).filter((f) => f !== name && takenAt(f)! < now.getTime() - KEEP_DAYS * 86_400_000);
   for (const f of old) await rm(join(dir, f));
   return { file: join(dir, name), removed: old.length };
+}
+
+/** Decrypts to `target`. Throws unless the key is right and every byte is as it was saved. */
+async function decrypt(file: string, key: Buffer, target: string) {
+  const handle = await open(file);
+  const { size } = await handle.stat();
+  const head = Buffer.alloc(16);
+  const tag = Buffer.alloc(16);
+  await handle.read(head, 0, 16, 0);
+  await handle.read(tag, 0, 16, Math.max(0, size - 16));
+  await handle.close();
+  if (size < 33 || !head.subarray(0, 4).equals(MARK)) throw new Error('This is not a backup file');
+  const decipher = createDecipheriv('aes-256-gcm', key, head.subarray(4)).setAuthTag(tag);
+  await pipeline(createReadStream(file, { start: 16, end: size - 17 }), decipher, createWriteStream(target, { mode: 0o600 })).catch(() => {
+    throw new Error('The backup is damaged, or BACKUP_KEY is not the key it was made with');
+  });
+}
+
+const connect = (url: string) => new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+
+/** Puts a backup into an empty database. It restores everything or nothing. */
+export async function restore({ file, url, key }: { file: string; url: string; key: Buffer }) {
+  const db = connect(url);
+  const [found] = await db.$queryRaw<{ tables: number }[]>`SELECT count(*)::int AS tables FROM pg_tables WHERE schemaname = 'public'`.finally(() => db.$disconnect());
+  if (found!.tables) throw new Error('That database is not empty. Restore into a new one');
+  const dir = await mkdtemp(join(tmpdir(), 'school-restore-'));
+  try {
+    const plain = join(dir, 'plain.dump');
+    await decrypt(file, key, plain);
+    const env = pgEnv(url);
+    await finished(spawn(pgTool('pg_restore'), ['--single-transaction', '--exit-on-error', '--no-owner', '--no-privileges', `--dbname=${env.PGDATABASE}`, plain], { env, stdio: ['ignore', 'ignore', 'inherit'] }), 'pg_restore');
+  } finally {
+    await rm(dir, { recursive: true });
+  }
+}
+
+/** Proves the newest backup can be restored, using a temporary database that is dropped afterwards. */
+export async function checkNewest({ url, dir, key }: { url: string; dir: string; key: Buffer }) {
+  const name = (await listBackups(dir)).at(-1);
+  if (!name) throw new Error(`There are no backups in ${dir}`);
+  const scratch = `school_restore_check_${randomBytes(6).toString('hex')}`;
+  const target = new URL(url);
+  target.pathname = `/${scratch}`;
+  const server = connect(url);
+  try {
+    await server.$executeRawUnsafe(`CREATE DATABASE "${scratch}" TEMPLATE template0`);
+    try {
+      await restore({ file: join(dir, name), url: target.href, key });
+      const copy = connect(target.href);
+      try {
+        const [students, users, loans, marks] = [await copy.student.count(), await copy.user.count(), await copy.loan.count(), await copy.mark.count()];
+        // A school always has an administrator, so an empty copy means the backup is useless.
+        if (!users) throw new Error(`${name} has no user accounts in it`);
+        return { name, takenAt: new Date(takenAt(name)!), students, users, loans, marks };
+      } finally {
+        await copy.$disconnect();
+      }
+    } finally {
+      await server.$executeRawUnsafe(`DROP DATABASE IF EXISTS "${scratch}" WITH (FORCE)`);
+    }
+  } finally {
+    await server.$disconnect();
+  }
 }
