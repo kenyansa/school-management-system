@@ -30,18 +30,18 @@ function draw(doc: PDFKit.PDFDocument, { school, exam, card: { report: r, versio
   const text = (value: string, x: number, y: number, options: PDFKit.Mixins.TextOptions = {}) => doc.text(value, x, y, { lineBreak: false, ...options });
   const rule = (y: number, from = LEFT, to = RIGHT) => doc.moveTo(from, y).lineTo(to, y).lineWidth(0.6).stroke(LINE);
   const heading = (value: string, y: number) => {
-    doc.font('Helvetica-Bold').fontSize(9.5).fillColor(BRAND);
+    doc.font('Bold').fontSize(9.5).fillColor(BRAND);
     text(value, LEFT, y);
     doc.fillColor(INK);
   };
 
   // School
-  doc.font('Helvetica-Bold').fontSize(17).fillColor(BRAND).text(school.schoolName, LEFT, 36, { width: WIDTH, align: 'center', height: 20, ellipsis: true });
-  doc.font('Helvetica').fontSize(8.5).fillColor(SOFT);
+  doc.font('Bold').fontSize(17).fillColor(BRAND).text(school.schoolName, LEFT, 36, { width: WIDTH, align: 'center', height: 20, ellipsis: true });
+  doc.font('Regular').fontSize(8.5).fillColor(SOFT);
   doc.text([school.address, school.phone, school.email].filter(Boolean).join('  ·  '), LEFT, 57, { width: WIDTH, align: 'center', height: 11, ellipsis: true });
-  if (school.motto) doc.font('Helvetica-Oblique').text(school.motto, LEFT, 69, { width: WIDTH, align: 'center', height: 11, ellipsis: true });
+  if (school.motto) doc.font('Italic').text(school.motto, LEFT, 69, { width: WIDTH, align: 'center', height: 11, ellipsis: true });
   doc.rect(LEFT, 84, WIDTH, 21).fill(BRAND);
-  doc.font('Helvetica-Bold').fontSize(11).fillColor('#ffffff').text(`REPORT CARD  ·  TERM ${r.term}, ${r.year}`, LEFT, 90, { width: WIDTH, align: 'center', lineBreak: false });
+  doc.font('Bold').fontSize(11).fillColor('#ffffff').text(`REPORT CARD  ·  TERM ${r.term}, ${r.year}`, LEFT, 90, { width: WIDTH, align: 'center', lineBreak: false });
 
   // Student
   const details: [string, string][] = [
@@ -51,9 +51,9 @@ function draw(doc: PDFKit.PDFDocument, { school, exam, card: { report: r, versio
   details.forEach(([label, value], i) => {
     const x = LEFT + (i % 3) * (WIDTH / 3);
     const y = 114 + Math.floor(i / 3) * 25;
-    doc.font('Helvetica').fontSize(7.5).fillColor(SOFT);
+    doc.font('Regular').fontSize(7.5).fillColor(SOFT);
     text(label, x, y);
-    doc.font('Helvetica-Bold').fontSize(10).fillColor(INK).text(value, x, y + 9, { width: WIDTH / 3 - 10, height: 12, ellipsis: true });
+    doc.font('Bold').fontSize(10).fillColor(INK).text(value, x, y + 9, { width: WIDTH / 3 - 10, height: 12, ellipsis: true });
   });
 
   // Marks. Rows shrink a little for a student with many subjects.
@@ -61,26 +61,26 @@ function draw(doc: PDFKit.PDFDocument, { school, exam, card: { report: r, versio
   const top = 170;
   const row = Math.min(17, 238 / Math.max(r.subjects.length, 1));
   doc.rect(LEFT, top, WIDTH, 17).fill('#e8f0ea');
-  doc.font('Helvetica-Bold').fontSize(8.5).fillColor(INK);
+  doc.font('Bold').fontSize(8.5).fillColor(INK);
   ['Subject', 'Mark %', 'Grade', 'Points', 'Remark', 'Teacher'].forEach((h, i) => text(h, columns[i]! + 4, top + 5));
   let y = top + 17;
   for (const s of r.subjects) {
     const line = y + (row - 8) / 2;
-    doc.font('Helvetica').fontSize(8.5);
+    doc.font('Regular').fontSize(8.5);
     const cells = [s.subject, s.state === 'ok' ? percent(s.percent) : s.state === 'excused' ? 'Excused' : 'Missing', s.grade ?? '–', s.points === null ? '–' : String(s.points), s.remark, s.teacher ?? '–'];
     cells.forEach((c, i) => {
-      doc.font(i === 2 ? 'Helvetica-Bold' : 'Helvetica').text(c, columns[i]! + 4, line, { width: (columns[i + 1] ?? RIGHT) - columns[i]! - 8, height: 9, ellipsis: true });
+      doc.font(i === 2 ? 'Bold' : 'Regular').text(c, columns[i]! + 4, line, { width: (columns[i + 1] ?? RIGHT) - columns[i]! - 8, height: 9, ellipsis: true });
     });
     y += row;
     rule(y);
   }
-  doc.font('Helvetica-Bold').fontSize(9.5);
+  doc.font('Bold').fontSize(9.5);
   y += 6;
   text(`Average: ${percent(r.mean)}%${r.meanGrade ? ` (${r.meanGrade})` : ''}`, LEFT + 4, y);
   if (r.overall && 'label' in r.overall && exam.scheme.overall === 'best_seven') text(`Overall grade: ${r.overall.label} (${r.overall.points} points)`, 246, y);
   if (r.overall && 'reason' in r.overall) text(`No overall grade: ${r.overall.reason.toLowerCase()}`, 246, y);
   y += 15;
-  doc.font('Helvetica').fontSize(7).fillColor(SOFT).text(`Key: ${r.scheme.bands.map((b) => `${b.label} ${b.min}–${b.max}`).join('   ')}`, LEFT + 4, y, { width: WIDTH - 8, height: 17, ellipsis: true });
+  doc.font('Regular').fontSize(7).fillColor(SOFT).text(`Key: ${r.scheme.bands.map((b) => `${b.label} ${b.min}–${b.max}`).join('   ')}`, LEFT + 4, y, { width: WIDTH - 8, height: 17, ellipsis: true });
 
   // Progress on the left, activities on the right
   y += 24;
@@ -88,7 +88,7 @@ function draw(doc: PDFKit.PDFDocument, { school, exam, card: { report: r, versio
   heading('Progress since admission (average %)', y);
   heading2(doc, 'Co-curricular activities', middle + 10, y);
   graph(doc, timeline([...past, r]), LEFT, y + 14, WIDTH / 2 - 14, 84);
-  doc.font('Helvetica').fontSize(8.5).fillColor(INK);
+  doc.font('Regular').fontSize(8.5).fillColor(INK);
   const activities = r.activities.length ? r.activities.map((a) => [a.name, a.role, a.achievement].filter(Boolean).join(', ')).join('\n') : 'None recorded this term';
   doc.text(fit(doc, activities, WIDTH / 2 - 10, 80), middle + 10, y + 14, { width: WIDTH / 2 - 10 });
 
@@ -96,7 +96,7 @@ function draw(doc: PDFKit.PDFDocument, { school, exam, card: { report: r, versio
   y += 108;
   const comment = (title: string, value: string, height: number) => {
     heading(title, y);
-    doc.font('Helvetica').fontSize(9).fillColor(INK);
+    doc.font('Regular').fontSize(9).fillColor(INK);
     doc.text(fit(doc, value || ' ', WIDTH, height), LEFT, y + 13, { width: WIDTH });
     y += height + 18;
   };
@@ -109,24 +109,24 @@ function draw(doc: PDFKit.PDFDocument, { school, exam, card: { report: r, versio
   [['Class teacher', r.classTeacher ?? ''], ['Principal', ''], ['Parent or guardian', '']].forEach(([who, name], i) => {
     const x = LEFT + i * third;
     doc.moveTo(x, sign).lineTo(x + third - 16, sign).lineWidth(0.8).stroke(INK);
-    doc.font('Helvetica-Bold').fontSize(8.5).fillColor(INK);
+    doc.font('Bold').fontSize(8.5).fillColor(INK);
     text(`${who}'s signature`, x, sign + 4);
-    doc.font('Helvetica').fontSize(8).fillColor(SOFT).text(name!, x, sign + 15, { width: third - 16, height: 10, ellipsis: true });
+    doc.font('Regular').fontSize(8).fillColor(SOFT).text(name!, x, sign + 15, { width: third - 16, height: 10, ellipsis: true });
     text('Date: ____ / ____ / ________', x, sign + 28);
   });
   rule(772);
-  doc.font('Helvetica').fontSize(7.5).fillColor(SOFT);
+  doc.font('Regular').fontSize(7.5).fillColor(SOFT);
   if (opens) text(`Next term opens on ${longDate(opens)}`, LEFT, 778);
   text(`${version ? `Version ${version}  ·  ` : ''}Printed ${longDate(printed)}  ·  Confidential`, LEFT, 778, { width: WIDTH, align: 'right' });
 
   if (!version) {
-    doc.save().rotate(-38, { origin: [297, 400] }).font('Helvetica-Bold').fontSize(92).fillColor('#64748b').fillOpacity(0.13);
+    doc.save().rotate(-38, { origin: [297, 400] }).font('Bold').fontSize(92).fillColor('#64748b').fillOpacity(0.13);
     doc.text('DRAFT', 60, 360, { width: 475, align: 'center', lineBreak: false }).restore().fillOpacity(1);
   }
 }
 
 function heading2(doc: PDFKit.PDFDocument, value: string, x: number, y: number) {
-  doc.font('Helvetica-Bold').fontSize(9.5).fillColor(BRAND).text(value, x, y, { lineBreak: false });
+  doc.font('Bold').fontSize(9.5).fillColor(BRAND).text(value, x, y, { lineBreak: false });
 }
 
 /** One point for every term from the first result to the last, empty where there was none. */
@@ -144,7 +144,7 @@ function graph(doc: PDFKit.PDFDocument, points: { label: string; value: number |
   const left = x + 20;
   const bottom = y + height - 12;
   const at = (value: number) => bottom - (value / 100) * (bottom - y - 8);
-  doc.font('Helvetica').fontSize(6.5).fillColor(SOFT);
+  doc.font('Regular').fontSize(6.5).fillColor(SOFT);
   for (const value of [0, 50, 100]) {
     doc.text(String(value), x, at(value) - 3, { width: 16, align: 'right', lineBreak: false });
     doc.moveTo(left, at(value)).lineTo(x + width, at(value)).lineWidth(0.4).stroke(LINE);

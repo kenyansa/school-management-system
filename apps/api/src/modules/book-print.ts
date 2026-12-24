@@ -16,7 +16,7 @@ export async function sendLabels(res: Response, title: string, numbers: string[]
       const x = (i % 3) * w;
       const y = Math.floor((i % 24) / 3) * h;
       const line = { width: w - 24, align: 'center', lineBreak: false, ellipsis: true } as const;
-      doc.fillColor('#000').font('Helvetica').fontSize(7).text(schoolName, x + 12, y + 12, line);
+      doc.fillColor('#000').font('Regular').fontSize(7).text(schoolName, x + 12, y + 12, line);
       const stripes = code39(number);
       const units = stripes.reduce((a, b) => a + b, 0);
       // Ten narrow stripes of white on each side, or scanners can't find the start.
@@ -27,8 +27,8 @@ export async function sendLabels(res: Response, title: string, numbers: string[]
         at += width * unit;
       });
       doc.fill('#000');
-      doc.font('Helvetica-Bold').fontSize(11).text(number, x + 12, y + 69, line);
-      doc.font('Helvetica').fontSize(7).text(title, x + 12, y + 84, line);
+      doc.font('Bold').fontSize(11).text(number, x + 12, y + 69, line);
+      doc.font('Regular').fontSize(7).text(title, x + 12, y + 84, line);
     });
   });
 }
@@ -44,14 +44,14 @@ export async function sendBookList(res: Response, group: { name: string; teacher
     const row = (y: number, cells: string[]) => cells.forEach((text, i) => doc.text(text, columns[i]!.x + 3, y, { width: columns[i]!.w - 6 }));
     const head = (y: number) => {
       doc.rect(M, y, right - M, 20).fill('#e7f0e9');
-      doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(9);
+      doc.fillColor('#0f172a').font('Bold').fontSize(9);
       row(y + 6, ['', 'Adm. no.', 'Student', 'Copy and title', 'Signature']);
-      doc.font('Helvetica');
+      doc.font('Regular');
       return y + 20;
     };
-    doc.font('Helvetica-Bold').fontSize(15).fillColor('#14532d').text(schoolName).fontSize(12).fillColor('#0f172a').text(`Textbooks: ${group.name}`);
+    doc.font('Bold').fontSize(15).fillColor('#14532d').text(schoolName).fontSize(12).fillColor('#0f172a').text(`Textbooks: ${group.name}`);
     const held = students.filter((s) => s.loans.length).length;
-    doc.font('Helvetica').fontSize(9).fillColor('#475569').text(`${group.teacher ? `Teacher: ${group.teacher}  ·  ` : ''}${held} of ${students.length} students have a book  ·  ${printedOn}`);
+    doc.font('Regular').fontSize(9).fillColor('#475569').text(`${group.teacher ? `Teacher: ${group.teacher}  ·  ` : ''}${held} of ${students.length} students have a book  ·  ${printedOn}`);
     let y = head(doc.y + 10);
     students.forEach((s, i) => {
       const books = s.loans.map((l) => `${l.number}  ${l.title}`).join('\n') || 'None';
