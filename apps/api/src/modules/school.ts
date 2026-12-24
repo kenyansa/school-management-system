@@ -60,6 +60,7 @@ const raise = (name: string, level: number) => name.replace(new RegExp(`\\b${lev
 async function promote(tx: Tx, input: z.infer<typeof promoteInput>) {
   const old = await currentYear(tx);
   if (input.year <= old.year) throw new ApiError(409, 'year_not_later');
+  if (await tx.exam.count({ where: { term: { yearId: old.id }, state: 'open' } })) throw new ApiError(409, 'exams_not_published');
   const start = toDate(input.terms[0]!.startsOn);
   const dayBefore = new Date(start.getTime() - 86_400_000);
   const next = await createYear(tx, input);

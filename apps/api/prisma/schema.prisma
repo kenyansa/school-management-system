@@ -134,6 +134,8 @@ model Term {
   number   Int
   startsOn DateTime     @map("starts_on") @db.Date
   endsOn   DateTime     @map("ends_on") @db.Date
+  exams      Exam[]
+  activities StudentActivity[]
 
   @@unique([yearId, number])
   @@map("terms")
@@ -150,6 +152,7 @@ model Stream {
   final   Boolean         @default(false)
   classes SchoolClass[]
   groups  TeachingGroup[]
+  exams   Exam[]
 
   @@unique([yearId, name])
   @@map("streams")
@@ -198,6 +201,8 @@ model Subject {
   titles       Title[]
   loans        Loan[]
   charges      Charge[]
+  marks        Mark[]
+  remarks      SubjectRemark[]
 
   @@map("subjects")
 }
@@ -215,6 +220,7 @@ model TeachingGroup {
   teacher   User?         @relation(fields: [teacherId], references: [id])
   name      String
   members   GroupMember[]
+  sheets    MarkSheet[]
 
   @@unique([streamId, name])
   @@index([teacherId])
@@ -264,6 +270,11 @@ model Student {
   groups      GroupMember[]
   loans       Loan[]
   charges     Charge[]
+  marks       Mark[]
+  remarks     SubjectRemark[]
+  comments    ReportComment[]
+  activities  StudentActivity[]
+  reports     ReportVersion[]
 
   @@index([name])
   @@map("students")
@@ -419,4 +430,168 @@ model Charge {
 
   @@index([studentId, status])
   @@map("charges")
+}
+
+enum OverallRule {
+  none
+  mean
+  best_seven
+}
+
+/// Never edited. A change saves a new version, so published results keep the grades they had.
+model GradingScheme {
+  id                   String      @id @default(uuid()) @db.Uuid
+  name                 String
+  version              Int         @default(1)
+  bands                Json
+  overall              OverallRule
+  totals               Json        @default("[]")
+  secondLanguageCounts Boolean     @default(true) @map("second_language_counts")
+  createdAt            DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  exams                Exam[]
+
+  @@unique([name, version])
+  @@map("grading_schemes")
+}
+
+enum ExamState {
+  open
+  published
+}
+
+/// One stream's results for one term.
+model Exam {
+  id          String          @id @default(uuid()) @db.Uuid
+  termId      String          @map("term_id") @db.Uuid
+  term        Term            @relation(fields: [termId], references: [id])
+  streamId    String          @map("stream_id") @db.Uuid
+  stream      Stream          @relation(fields: [streamId], references: [id])
+  schemeId    String          @map("scheme_id") @db.Uuid
+  scheme      GradingScheme   @relation(fields: [schemeId], references: [id])
+  state       ExamState       @default(open)
+  commentsDue DateTime?       @map("comments_due") @db.Date
+  publishedAt DateTime?       @map("published_at") @db.Timestamptz
+  parts       ExamPart[]
+  sheets      MarkSheet[]
+  remarks     SubjectRemark[]
+  comments    ReportComment[]
+  reports     ReportVersion[]
+
+  @@unique([termId, streamId])
+  @@map("exams")
+}
+
+model ExamPart {
+  id       String @id @default(uuid()) @db.Uuid
+  examId   String @map("exam_id") @db.Uuid
+  exam     Exam   @relation(fields: [examId], references: [id])
+  position Int
+  name     String
+  weight   Int
+  maxMark  Int    @map("max_mark")
+  marks    Mark[]
+
+  @@unique([examId, position])
+  @@map("exam_parts")
+}
+
+enum SheetState {
+  open
+  submitted
+  approved
+}
+
+model MarkSheet {
+  examId      String        @map("exam_id") @db.Uuid
+  exam        Exam          @relation(fields: [examId], references: [id])
+  groupId     String        @map("group_id") @db.Uuid
+  group       TeachingGroup @relation(fields: [groupId], references: [id])
+  state       SheetState    @default(open)
+  /// Everyone who entered or submitted marks. None of them may approve.
+  enteredBy   String[]      @map("entered_by") @db.Uuid
+  returnNote  String?       @map("return_note")
+
+  @@id([examId, groupId])
+  @@map("mark_sheets")
+}
+
+enum Absence {
+  excused
+  unexcused
+  not_taking
+}
+
+/// No row means nothing was entered yet, which is never counted as zero.
+model Mark {
+  partId    String   @map("part_id") @db.Uuid
+  part      ExamPart @relation(fields: [partId], references: [id])
+  studentId String   @map("student_id") @db.Uuid
+  student   Student  @relation(fields: [studentId], references: [id])
+  subjectId String   @map("subject_id") @db.Uuid
+  subject   Subject  @relation(fields: [subjectId], references: [id])
+  score     Decimal? @db.Decimal(6, 2)
+  absence   Absence?
+
+  @@id([partId, studentId, subjectId])
+  @@index([studentId])
+  @@map("marks")
+}
+
+/// The subject teacher's few words on the report card.
+model SubjectRemark {
+  examId    String  @map("exam_id") @db.Uuid
+  exam      Exam    @relation(fields: [examId], references: [id])
+  studentId String  @map("student_id") @db.Uuid
+  student   Student @relation(fields: [studentId], references: [id])
+  subjectId String  @map("subject_id") @db.Uuid
+  subject   Subject @relation(fields: [subjectId], references: [id])
+  text      String
+
+  @@id([examId, studentId, subjectId])
+  @@map("subject_remarks")
+}
+
+model ReportComment {
+  examId     String  @map("exam_id") @db.Uuid
+  exam       Exam    @relation(fields: [examId], references: [id])
+  studentId  String  @map("student_id") @db.Uuid
+  student    Student @relation(fields: [studentId], references: [id])
+  classText  String  @default("") @map("class_text")
+  ready      Boolean @default(false)
+  principal  String  @default("")
+  returnNote String? @map("return_note")
+
+  @@id([examId, studentId])
+  @@map("report_comments")
+}
+
+model StudentActivity {
+  id          String  @id @default(uuid()) @db.Uuid
+  studentId   String  @map("student_id") @db.Uuid
+  student     Student @relation(fields: [studentId], references: [id])
+  termId      String  @map("term_id") @db.Uuid
+  term        Term    @relation(fields: [termId], references: [id])
+  name        String
+  role        String  @default("")
+  achievement String  @default("")
+
+  @@index([studentId])
+  @@map("student_activities")
+}
+
+/// The report card exactly as published. A correction adds a version and keeps the old one.
+model ReportVersion {
+  id        String   @id @default(uuid()) @db.Uuid
+  examId    String   @map("exam_id") @db.Uuid
+  exam      Exam     @relation(fields: [examId], references: [id])
+  studentId String   @map("student_id") @db.Uuid
+  student   Student  @relation(fields: [studentId], references: [id])
+  version   Int
+  data      Json
+  reason    String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@unique([examId, studentId, version])
+  @@index([studentId])
+  @@map("report_versions")
 }
