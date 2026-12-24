@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 export class RequestError extends Error {
   constructor(
     readonly code: string,
-    readonly details?: { availableGrams?: number; left?: number; productId?: string },
+    readonly details?: any,
   ) {
     super(code);
   }
@@ -12,7 +12,7 @@ export class RequestError extends Error {
 export async function api<T = void>(path: string, method = 'GET', body?: unknown): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`/api${path}`, {
+    res = await fetch(`/api/v1${path}`, {
       method,
       ...(body !== undefined && {
         headers: { 'Content-Type': body instanceof Blob ? body.type : 'application/json' },

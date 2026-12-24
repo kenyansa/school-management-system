@@ -35,14 +35,17 @@ const missingMarks = (reports: Report[]) => reports.flatMap((r) => r.subjects.fi
 async function visible(actor: Actor, exam: FullExam, only: Prisma.StudentWhereInput = {}) {
   const all = await reportsOf(db, exam, { AND: [only, studentsFor(actor, 'results.read')] });
   if (scopes(actor, 'results.read').includes('school')) return all;
-  const [taught, headed] = await Promise.all([
+  const [mine, taught, headed] = await Promise.all([
+    db.classMembership.findMany({ where: { classId: { in: actor.classIds }, to: null }, select: { studentId: true } }),
     db.groupMember.findMany({ where: { groupId: { in: actor.groups.map((g) => g.id) } }, include: { group: true } }),
     db.subject.findMany({ where: { departmentId: { in: actor.departmentIds } }, select: { id: true } }),
   ]);
   const pairs = new Set(taught.map((t) => `${t.studentId}:${t.group.subjectId}`));
   const subjects = new Set(headed.map((s) => s.id));
+  // Decided by the class a student is in now, so their class teacher sees every year since admission.
+  const inClass = new Set(mine.map((m) => m.studentId));
   return all.map((p) => {
-    if (p.report.classId && actor.classIds.includes(p.report.classId)) return p;
+    if (inClass.has(p.report.studentId)) return p;
     const seen = p.report.subjects.filter((s) => subjects.has(s.subjectId) || pairs.has(`${p.report.studentId}:${s.subjectId}`));
     return { ...p, report: { ...p.report, subjects: seen, mean: null, meanGrade: null, overall: null, classComment: '', principalComment: '', activities: [] } };
   });

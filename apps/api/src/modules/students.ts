@@ -120,6 +120,14 @@ export const studentRoutes = [
       return { total, students: rows.map(summary) };
     },
   ),
+  /** Everyone in a group's stream, with a mark on those already in the group. */
+  route('get', '/groups/:id/candidates', { access: 'structure.write' }, async ({ id }) => {
+    const group = await db.teachingGroup.findUnique({ where: { id: id() }, include: { members: true } });
+    if (!group) throw new ApiError(404, 'not_found');
+    const members = new Set(group.members.map((m) => m.studentId));
+    const students = await db.student.findMany({ where: { classes: { some: { to: null, class: { streamId: group.streamId } } }, status: { in: ['active', 'away'] } }, include: inClass, orderBy: { name: 'asc' } });
+    return { students: students.map((s) => ({ ...summary(s), member: members.has(s.id) })) };
+  }),
   route('get', '/students/:id', { access: 'student.read' }, async ({ actor, id }) => {
     const student = await findStudent(actor, id());
     // A librarian or cashier needs only to recognise the student.

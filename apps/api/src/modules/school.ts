@@ -42,7 +42,7 @@ const save = <T extends { id: string }>(actor: Actor, action: string, entity: st
       throw err;
     });
 
-const createYear = async (tx: Tx, { year, terms }: z.infer<typeof yearInput>) => {
+export const createYear = async (tx: Tx, { year, terms }: z.infer<typeof yearInput>) => {
   await tx.academicYear.updateMany({ data: { current: false } });
   return tx.academicYear.create({
     data: { year, current: true, terms: { create: terms.map((t, i) => ({ number: i + 1, startsOn: toDate(t.startsOn), endsOn: toDate(t.endsOn) })) } },
@@ -57,7 +57,7 @@ const raise = (name: string, level: number) => name.replace(new RegExp(`\\b${lev
  * teachers; the final stream finishes; and an empty copy of the lowest stream waits for new
  * students. Those who repeat join the same class name one level down.
  */
-async function promote(tx: Tx, input: z.infer<typeof promoteInput>) {
+export async function promote(tx: Tx, input: z.infer<typeof promoteInput>) {
   const old = await currentYear(tx);
   if (input.year <= old.year) throw new ApiError(409, 'year_not_later');
   if (await tx.exam.count({ where: { term: { yearId: old.id }, state: 'open' } })) throw new ApiError(409, 'exams_not_published');

@@ -15,9 +15,30 @@ npm run user:create -- admin you@example.com "Your Name"
 npm run dev          # http://localhost:5175
 ```
 
+To look around first, use an invented school instead of `user:create`. It needs an empty database:
+
+```sh
+npm run db:sample
+```
+
+It prints who can sign in. The administrator, principal, finance and clearance accounts ask for an authenticator app on first sign-in; teachers and the librarian don't.
+
 Without SMTP settings, emails such as invitations are saved in `var/mail`.
 
 `npm run typecheck` and `npm test` check everything. Tests use their own databases, whose names start with `school_test`.
+
+## M-Pesa
+
+Put the school's own Daraja keys in `.env` (`DARAJA_CONSUMER_KEY`, `DARAJA_CONSUMER_SECRET`, `DARAJA_SHORTCODE`, `DARAJA_PASSKEY`) and restart. Never commit them. Without keys, prompts are off and finance records payments by hand.
+
+A payment counts only when M-Pesa confirms it in a status check, so the sandbox works without a public address. Live payments also need `PUBLIC_API_URL`.
+
+## Rules worth knowing
+
+- **Certificates are never held back.** Kenyan law forbids it, so there is no setting for it and a test guards it. Money owed stays on record, with what the family agreed, under Money owed.
+- **An empty mark is never zero.** It blocks publishing until someone enters a mark or a reason.
+- **Published results don't change.** Corrections make a new version, and new grading rules apply only to unpublished exams.
+- **Nobody approves their own work**: marks, waivers and payments typed in by hand need a second person.
 
 ## Layout
 

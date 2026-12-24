@@ -1,0 +1,53 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/hanken-grotesk/wght.css';
+
+@theme {
+  --font-sans: 'Hanken Grotesk Variable', system-ui, sans-serif;
+  --color-brand: #14532d;
+  --color-brand-deep: #0b3a1e;
+  --color-brand-soft: #e8f0ea;
+  --color-gold: #fde68a;
+}
+
+@layer base {
+  body {
+    @apply bg-slate-50 text-slate-800 antialiased;
+  }
+  h1, h2, h3 {
+    @apply font-bold text-slate-900 text-balance;
+  }
+  :focus-visible {
+    @apply outline-3 outline-offset-2 outline-green-700;
+  }
+  button:not(:disabled) {
+    @apply cursor-pointer;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand px-4 font-semibold text-white transition-colors hover:bg-brand-deep disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500;
+  }
+  .btn-quiet {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 font-semibold text-slate-800 transition-colors hover:border-brand hover:bg-brand-soft disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .field {
+    @apply block min-h-11 w-full rounded-lg border border-slate-400 bg-white px-3 text-slate-900 placeholder:text-slate-500 disabled:bg-slate-100;
+  }
+  textarea.field {
+    @apply py-2;
+  }
+  .panel {
+    @apply rounded-xl border border-slate-200 bg-white p-4 sm:p-5;
+  }
+  .link {
+    @apply font-semibold text-green-800 underline underline-offset-4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

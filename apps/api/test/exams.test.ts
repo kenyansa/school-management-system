@@ -128,6 +128,16 @@ it('shows a subject teacher only their subject, and compares every student equal
   expect(summary.classes.map((c: any) => [c.name, c.students])).toEqual([['Grade 10 East', 2], ['Grade 10 West', 1]]);
 });
 
+it('shows a new class teacher every term since admission', async () => {
+  await ready();
+  for (const [who, id] of [[s.achieng, s.amina], [s.achieng, s.brian], [s.otieno, s.chebet]] as const) await comment(who, id);
+  await publish().expect(200);
+  const first = async (who: Who) => (await who.client.get(`${API}/students/${s.brian}/progress`)).body.terms?.[0];
+  expect(await first(s.otieno)).toBeUndefined();
+  await s.admin.client.post(`${API}/students/${s.brian}/class`).send({ classId: s.west, from: '2026-05-04' }).expect(204);
+  expect(await first(s.otieno)).toMatchObject({ className: 'Grade 10 East', mean: 64, cumulative: 64 });
+});
+
 it('leaves a gap in the graph for a missing term', () => {
   expect(timeline([{ year: 2026, term: 3, mean: 58 }, { year: 2027, term: 2, mean: 66 }])).toEqual([
     { label: 'T3 26', value: 58 }, { label: 'T1 27', value: null }, { label: 'T2 27', value: 66 },
