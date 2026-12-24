@@ -2,6 +2,7 @@ import { copiesInput, dueDate, issueInput, itemKinds, lendInput, noteInput, perc
 import { z } from 'zod';
 import type { ItemKind, Prisma } from '../generated/prisma/client.ts';
 import { audit } from '../lib/audit.ts';
+import { sendCsv } from '../lib/csv.ts';
 import { db, isUniqueError, toDate, toDay, today, type Tx } from '../lib/db.ts';
 import { ApiError } from '../lib/errors.ts';
 import { can, route, scopes, type Actor } from '../lib/route.ts';
@@ -75,6 +76,17 @@ async function addCopies(tx: Tx, title: { id: string; kind: ItemKind; subject: {
 const copyTaken = (err: unknown) => {
   throw isUniqueError(err) ? new ApiError(409, 'copy_taken') : err;
 };
+
+const loansQuery = z.object({ kind: z.enum(itemKinds).optional(), overdue: z.enum(['1']).optional(), lost: z.enum(['1']).optional() });
+async function findLoans(actor: Actor, query: z.infer<typeof loansQuery>, take?: number) {
+  const loans = await db.loan.findMany({
+    where: { AND: [lendable(actor), query.kind ? { kind: query.kind } : {}, query.lost ? { outcome: 'lost', copy: { state: 'lost' } } : { closedOn: null }, query.overdue ? { dueOn: { lt: toDate(today()) } } : {}] },
+    orderBy: { dueOn: 'asc' },
+    take,
+    include: { ...withCopy, student: { include: inClass } },
+  });
+  return loans.map((l) => ({ ...loanView(l), student: summary(l.student) }));
+}
 
 export const itemRoutes = [
   route('get', '/titles', { access: ['item.manage', 'textbook.lend', 'library.lend'], query: z.object({ kind: z.enum(itemKinds).optional(), subjectId: z.uuid().optional(), q: z.string().trim().max(80).default('') }) }, async ({ actor, query: { q, ...where } }) => {
@@ -287,14 +299,14 @@ export const itemRoutes = [
     }),
   ),
 
-  route('get', '/loans', { access: ['textbook.lend', 'library.lend'], query: z.object({ kind: z.enum(itemKinds).optional(), overdue: z.enum(['1']).optional(), lost: z.enum(['1']).optional() }) }, async ({ actor, query }) => {
-    const loans = await db.loan.findMany({
-      where: { AND: [lendable(actor), query.kind ? { kind: query.kind } : {}, query.lost ? { outcome: 'lost', copy: { state: 'lost' } } : { closedOn: null }, query.overdue ? { dueOn: { lt: toDate(today()) } } : {}] },
-      orderBy: { dueOn: 'asc' },
-      take: 500,
-      include: { ...withCopy, student: { include: inClass } },
+  route('get', '/loans', { access: ['textbook.lend', 'library.lend'], query: loansQuery }, ({ actor, query }) => findLoans(actor, query, 500)),
+  route('get', '/loans.csv', { access: ['textbook.lend', 'library.lend'], query: loansQuery }, async ({ actor, query, res }) => {
+    const loans = await findLoans(actor, query);
+    await sendCsv(res, actor, {
+      name: `${query.lost ? 'lost items' : query.overdue ? 'overdue items' : 'items on loan'} ${today()}`,
+      entity: 'loan',
+      rows: [['Admission no.', 'Name', 'Class', 'Item', 'Copy', 'Kind', 'Issued', 'Due', 'Overdue'], ...loans.map((l) => [l.student.admissionNo, l.student.name, l.student.class, l.title, l.number, l.kind, l.issuedOn, l.dueOn, l.overdue ? 'Yes' : 'No'])],
     });
-    return loans.map((l) => ({ ...loanView(l), student: summary(l.student) }));
   }),
   route('get', '/students/:id/items', { access: 'charge.read' }, async ({ actor, id }) => {
     const studentId = id();

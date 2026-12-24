@@ -2,6 +2,7 @@ import { manualPaymentInput, noteInput, promptInput, refundInput, waiverDecision
 import { z } from 'zod';
 import type { Payment, Prisma } from '../generated/prisma/client.ts';
 import { audit } from '../lib/audit.ts';
+import { sendCsv } from '../lib/csv.ts';
 import { db, isUniqueError, toDay, today, type Tx } from '../lib/db.ts';
 import { ApiError } from '../lib/errors.ts';
 import { limitTo } from '../lib/rate-limit.ts';
@@ -195,6 +196,19 @@ const paymentView = (p: Prisma.PaymentGetPayload<{ include: typeof view }>) => (
   items: p.charges.map((c) => ({ description: c.charge.description, amount: c.amount })),
 });
 
+async function findDebts() {
+  const students = await db.student.findMany({
+    where: { charges: { some: { status: 'open' } } },
+    orderBy: { name: 'asc' },
+    include: { ...inClass, charges: { where: { status: 'open' } }, guardians: { select: { name: true, phone: true, relationship: true } }, agreements: { orderBy: { createdAt: 'desc' }, take: 1 } },
+  });
+  return students.map((s) => {
+    const a = s.agreements[0];
+    const promiseOn = a?.promiseOn ? toDay(a.promiseOn) : null;
+    return { ...summary(s), owed: total(s.charges), items: s.charges.map((c) => c.description), guardians: s.guardians, agreement: a ? { reason: a.reason, note: a.note, promiseOn, late: promiseOn !== null && promiseOn < today() } : null };
+  });
+}
+
 export const paymentRoutes = () => [
   /**
    * M-Pesa's message. It is stored and triggers a check, but never settles a payment by itself:
@@ -347,16 +361,16 @@ export const paymentRoutes = () => [
   ),
 
   /** Everyone who owes money, with what was agreed, so debts are followed up and not forgotten. */
-  route('get', '/debts', { access: ['payment.record', 'clearance.office', 'waiver.approve'] }, async () => {
-    const students = await db.student.findMany({
-      where: { charges: { some: { status: 'open' } } },
-      orderBy: { name: 'asc' },
-      include: { ...inClass, charges: { where: { status: 'open' } }, guardians: { select: { name: true, phone: true, relationship: true } }, agreements: { orderBy: { createdAt: 'desc' }, take: 1 } },
-    });
-    return students.map((s) => {
-      const a = s.agreements[0];
-      const promiseOn = a?.promiseOn ? toDay(a.promiseOn) : null;
-      return { ...summary(s), owed: total(s.charges), items: s.charges.map((c) => c.description), guardians: s.guardians, agreement: a ? { reason: a.reason, note: a.note, promiseOn, late: promiseOn !== null && promiseOn < today() } : null };
+  route('get', '/debts', { access: ['payment.record', 'clearance.office', 'waiver.approve'] }, findDebts),
+  route('get', '/debts.csv', { access: ['payment.record', 'clearance.office', 'waiver.approve'] }, async ({ actor, res }) => {
+    const debts = await findDebts();
+    await sendCsv(res, actor, {
+      name: `money owed ${today()}`,
+      entity: 'charge',
+      rows: [
+        ['Admission no.', 'Name', 'Class', 'Status', 'Owes KES', 'For', 'Family', 'Agreed reason', 'Will pay by', 'Date passed', 'Note'],
+        ...debts.map((d) => [d.admissionNo, d.name, d.class, d.status, d.owed, d.items.join('; '), d.guardians.map((g) => `${g.name} ${g.phone}`).join('; '), d.agreement?.reason.replaceAll('_', ' ') ?? null, d.agreement?.promiseOn ?? null, d.agreement ? (d.agreement.late ? 'Yes' : 'No') : null, d.agreement?.note ?? null]),
+      ],
     });
   }),
 ];

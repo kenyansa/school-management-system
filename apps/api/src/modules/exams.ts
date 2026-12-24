@@ -2,6 +2,7 @@ import { activityInput, classCommentInput, correctionInput, cumulative, examInpu
 import { z } from 'zod';
 import type { Prisma } from '../generated/prisma/client.ts';
 import { audit } from '../lib/audit.ts';
+import { sendCsv } from '../lib/csv.ts';
 import { db, isUniqueError, toDate, toDay, type Tx } from '../lib/db.ts';
 import { ApiError } from '../lib/errors.ts';
 import { can, route, scopes, type Actor } from '../lib/route.ts';
@@ -182,6 +183,26 @@ export const examRoutes = [
     const exam = await loadExam(db, id());
     const rows = await visible(actor, exam, query.classId ? { classes: { some: { classId: query.classId } } } : {});
     return rows.map(({ report, version }) => ({ ...report, version }));
+  }),
+  route('get', '/exams/:id/results.csv', { access: 'results.read', query: z.object({ classId: z.uuid().optional() }) }, async ({ actor, query, id, res }) => {
+    const exam = await loadExam(db, id());
+    const reports = (await visible(actor, exam, query.classId ? { classes: { some: { classId: query.classId } } } : {})).map((r) => r.report);
+    const subjects = [...new Set(reports.flatMap((r) => r.subjects.map((s) => s.subject)))].sort();
+    const cells = (r: Report, subject: string) => {
+      const s = r.subjects.find((x) => x.subject === subject);
+      if (!s) return [null, null];
+      // A gap must never look like a zero, or like a subject the student doesn't take.
+      return s.state === 'incomplete' ? ['Missing', null] : s.state === 'excused' ? ['Excused', null] : [s.percent, s.grade];
+    };
+    await sendCsv(res, actor, {
+      name: `${exam.stream.name} term ${exam.term.number} ${exam.term.year.year} results${exam.state === 'published' ? '' : ' draft'}`,
+      entity: 'exam',
+      entityId: exam.id,
+      rows: [
+        ['Admission no.', 'Name', 'Class', ...subjects.flatMap((s) => [`${s} %`, `${s} grade`]), 'Average %', 'Overall'],
+        ...reports.map((r) => [r.admissionNo, r.name, r.className, ...subjects.flatMap((s) => cells(r, s)), r.mean, (r.overall && 'label' in r.overall ? r.overall.label : r.meanGrade) ?? null]),
+      ],
+    });
   }),
   /** Each subject for the whole stream and for each class. Every student counts equally. */
   route('get', '/exams/:id/summary', { access: 'results.read' }, async ({ actor, id }) => {
