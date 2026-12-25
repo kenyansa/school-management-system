@@ -2,6 +2,10 @@
 
 For a Kenyan secondary school: student records, library and textbooks, marks and report cards, M-Pesa payments for lost items, and clearance.
 
+**[Watch the 4-minute demo](https://kenyansa.github.io/school-management-system/#demo)** · **[Project page](https://kenyansa.github.io/school-management-system/)**
+
+[![A student's page, with a graph of their results since admission.](site/images/student.webp)](https://kenyansa.github.io/school-management-system/#demo)
+
 [Run it](#run-it) · [How the app works](#how-the-app-works) · [M-Pesa](#m-pesa) · [Backups](#backups) · [Rules worth knowing](#rules-worth-knowing)
 
 ## Run it
@@ -41,6 +45,8 @@ Each person signs in and sees only the menus their work needs. The usual order i
 4. A lost or damaged book becomes a charge in shillings, which is paid, replaced or waived.
 5. When students leave, clearance shows what each one still has to return or pay.
 
+The school and people in the pictures are made up.
+
 ### Who does what
 
 An administrator gives out the first five roles under **Staff**. The other three come by themselves from **School setup**: assign someone a group, a class or a department and they get the menus for it.
@@ -60,6 +66,10 @@ If a class teacher is away, the principal or an administrator names someone unde
 
 Administrators, the principal, finance and the clearance office also need a code from an authenticator app to sign in.
 
+| | |
+|---|---|
+| ![The principal's home page.](site/images/home.webp)<br>**What the principal sees** | ![Staff, with their roles.](site/images/staff.webp)<br>**Staff and their roles** |
+
 ### Set up the school
 
 Under **School setup**, in this order: the year and its three terms, departments and their heads, subjects, streams, classes, then teaching groups.
@@ -71,6 +81,10 @@ Only an administrator can register students. Under **Students**, add them one at
 
 At the end of the year, **Start** the next one from School setup. Every exam must be published first. Students move up with their class, groups and teachers, except those you list as repeating. The final year is marked as finished. This can't be undone, so make a backup first.
 
+| | |
+|---|---|
+| ![The classes and subject groups of Grade 10.](site/images/setup.webp)<br>**Classes, groups and teachers** | ![The list of students, with search and filters.](site/images/students.webp)<br>**Students** |
+
 ### Register books and set their price
 
 This is where a book gets its **value in shillings**.
@@ -81,6 +95,8 @@ This is where a book gets its **value in shillings**.
 4. Print barcode labels, or write each number inside its copy.
 
 To change a price later, use **Change**, then **Save price**. The new price applies only to books lost or damaged from then on. A title without a price can be lent, but it can't be marked as lost until someone sets one.
+
+![Titles with their prices, and how many copies are available, on loan and lost.](site/images/titles.webp)
 
 ### Assign textbooks to students
 
@@ -94,9 +110,15 @@ The teacher does this for a whole group at once:
 
 Textbooks are due back at the end of term 3. A student can hold one copy of each title.
 
+| | |
+|---|---|
+| ![Each student in a group, with the number of their copy.](site/images/textbooks.webp)<br>**Who has which copy** | ![A printed list with a space for each signature.](site/images/book-list.webp)<br>**The list to sign** |
+
 ### Lend library books
 
 At the **Library desk**, find the student by admission number and type or scan the copy number. The normal limits are 3 books for 14 days, renewed at most twice. The librarian can lend past the limit, or to someone with an overdue book, by giving a reason.
+
+![The library desk, with a student's loans.](site/images/library.webp)
 
 ### Take books back
 
@@ -127,6 +149,11 @@ A paid charge has a printable receipt. **Payments** lists every payment, and any
 
 If a family can't pay, a teacher, the librarian or the clearance office asks for a **waiver** of all or part of the charge, and the principal decides. **Money owed** lists every debt with the family's phone number, what was agreed and the date they promised.
 
+| | |
+|---|---|
+| ![Charges, with one chosen to be paid.](site/images/charges.webp)<br>**Taking a payment** | ![A payment that was confirmed, with its receipt.](site/images/payments.webp)<br>**Payments** |
+| ![A waiver the principal approved.](site/images/waivers.webp)<br>**Waivers** | ![Each debt, with the family and what was agreed.](site/images/debts.webp)<br>**Money owed** |
+
 ### Exams and report cards
 
 1. **Grading** (administrator or principal): start from CBC levels (EE, ME, AE, BE), letters (A to E) or the 8-4-4 grades, and change any name, range or points.
@@ -141,6 +168,12 @@ A student's page shows their results as a graph since admission, with their acti
 
 If a student transferred in, the class teacher or the principal can type in **Results from a previous school** on the same page, naming the document they were copied from. These are notes: they never change the graph, the averages or the report card.
 
+| | |
+|---|---|
+| ![The mark sheets of one exam, and the state of each.](site/images/exam.webp)<br>**Which marks are in** | ![One group's marks, approved.](site/images/marks.webp)<br>**One group's marks** |
+| ![Writing report comments, with averages and activities.](site/images/comments.webp)<br>**Report comments** | ![Averages and grades for each subject.](site/images/results.webp)<br>**Results** |
+| ![A printed report card.](site/images/report-card.webp)<br>**Report card** | ![A grading scheme, with names, ranges and points.](site/images/grading.webp)<br>**Grading** |
+
 ### Clearance and certificates
 
 The clearance office opens clearance for a whole stream, or for one student who leaves early. Each student then has a checklist that is worked out from the records:
@@ -152,9 +185,24 @@ When every line is clear, the office clears the student and prints the letter. A
 
 Under **Certificates**, the office records each certificate that arrives and who collected it. Money owed is shown but never stops collection.
 
+| | |
+|---|---|
+| ![One student's checklist.](site/images/clearance.webp)<br>**A checklist** | ![A printed clearance letter.](site/images/clearance-letter.webp)<br>**The letter** |
+| ![Everyone who still has something to sort out.](site/images/clearances.webp)<br>**Clearance** | ![Certificates received and collected.](site/images/certificates.webp)<br>**Certificates** |
+
 ### Lists, downloads and history
 
 Results, items on loan and money owed can each be downloaded for Excel. The **Audit log** shows who changed or downloaded what, and nobody can edit it.
+
+![The audit log.](site/images/audit-log.webp)
+
+### On a phone
+
+The app also works on a phone. Wide tables scroll sideways.
+
+| | | |
+|---|---|---|
+| ![A teacher's home page on a phone.](site/images/phone-home.webp)<br>**A teacher's menus** | ![Giving out textbooks on a phone.](site/images/phone-textbooks.webp)<br>**Textbooks** | ![A student's results on a phone.](site/images/phone-student.webp)<br>**A student's progress** |
 
 ### Not built yet
 
@@ -209,3 +257,4 @@ To recover: create an empty database, point `DATABASE_URL` at it, restore, then 
 | `packages/shared` | Permissions, input rules and grading, used by both sides |
 | `apps/api` | Express, Prisma and PostgreSQL. Every route is declared with `route()`, which enforces its permission |
 | `apps/web` | React and Tailwind CSS |
+| `site` | The project page, its pictures and the demo video. GitHub Pages publishes it |
