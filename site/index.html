@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>School Management: students, books, marks and clearance</title>
+    <meta name="description" content="For a Kenyan secondary school: student records, textbooks and library, marks and report cards, payments and clearance. Watch it work, module by module." />
+    <meta property="og:title" content="School Management" />
+    <meta property="og:description" content="Student records, textbooks and library, marks and report cards, payments and clearance for a Kenyan secondary school." />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://kenyansa.github.io/school-management-system/images/student.webp" />
+    <meta name="theme-color" content="#0b3a1e" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="fonts/hanken-grotesk.woff2" as="font" type="font/woff2" crossorigin />
+    <style>
+      @font-face {
+        font-family: Hanken;
+        src: url('fonts/hanken-grotesk.woff2') format('woff2');
+        font-weight: 100 900;
+        font-display: swap;
+      }
+      /* The app's own colours, apps/web/src/index.css. */
+      :root {
+        color-scheme: light;
+        --ink: #0b3a1e;
+        --deep: #062512;
+        --muted: #475569;
+        --line: #d8e0da;
+        --page: #f3f7f4;
+        --accent: #15803d;
+        --soft: #e8f0ea;
+        --gold: #fde68a;
+        --pale: #cfe3d5;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      html {
+        scroll-behavior: smooth;
+        scroll-padding-top: 24px;
+      }
+      body {
+        margin: 0;
+        background: #fff;
+        color: var(--ink);
+        font: 18px/1.55 Hanken, ui-sans-serif, system-ui, sans-serif;
+      }
+      img,
+      video {
+        display: block;
+        max-width: 100%;
+        height: auto;
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      ul,
+      figure,
+      pre {
+        margin: 0;
+      }
+      h1,
+      h2,
+      h3 {
+        font-family: inherit;
+        line-height: 1.15;
+        letter-spacing: -0.03em;
+        text-wrap: balance;
+      }
+      h1 {
+        font-size: clamp(36px, 5vw, 58px);
+      }
+      h2 {
+        font-size: clamp(26px, 3.2vw, 36px);
+      }
+      h3 {
+        font-size: 20px;
+        letter-spacing: -0.01em;
+      }
+      p {
+        max-width: 62ch;
+      }
+      a {
+        color: inherit;
+        text-underline-offset: 3px;
+      }
+      :focus-visible {
+        outline: 3px solid var(--accent);
+        outline-offset: 3px;
+        border-radius: 6px;
+      }
+      .ink :focus-visible {
+        outline-color: var(--gold);
+      }
+      .wrap {
+        width: min(1140px, 100% - 40px);
+        margin-inline: auto;
+      }
+      .band {
+        padding-block: clamp(52px, 7vw, 92px);
+      }
+      .ink {
+        background: var(--ink);
+        color: #fff;
+      }
+      .tint {
+        background: var(--page);
+      }
+      .skip {
+        position: absolute;
+        left: -999px;
+      }
+      .skip:focus {
+        left: 12px;
+        top: 12px;
+        z-index: 1;
+        padding: 12px;
+        background: #fff;
+        color: var(--ink);
+      }
+
+      header .wrap {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0 28px;
+        padding-block: 14px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font: 700 20px Hanken, sans-serif;
+      }
+      nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 24px;
+        font-size: 16px;
+        font-weight: 550;
+      }
+      nav a {
+        display: flex;
+        align-items: center;
+        min-height: 44px;
+        text-decoration: none;
+      }
+      nav a:hover,
+      .button:hover {
+        text-decoration: underline;
+      }
+
+      .hero {
+        padding-top: clamp(28px, 4vw, 56px);
+        /* The picture hangs over the edge of the dark part. */
+        background: linear-gradient(var(--ink) calc(100% - 130px), #fff 0);
+      }
+      .intro {
+        display: grid;
+        grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+        gap: 24px 48px;
+        align-items: end;
+      }
+      .intro p {
+        color: var(--pale);
+        font-size: 18px;
+      }
+      .intro .small {
+        margin-top: 14px;
+        font-size: 15px;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 28px;
+      }
+      .button {
+        display: inline-flex;
+        align-items: center;
+        min-height: 48px;
+        padding: 0 22px;
+        border: 1px solid var(--gold);
+        border-radius: 8px;
+        background: var(--gold);
+        color: var(--deep);
+        font-weight: 650;
+        text-decoration: none;
+      }
+      .button.quiet {
+        border-color: #7fa38b;
+        background: none;
+        color: #fff;
+      }
+      .scene {
+        position: relative;
+        margin-top: clamp(34px, 5vw, 56px);
+        padding-right: 13%;
+      }
+      .scene .paper {
+        position: absolute;
+        right: 0;
+        bottom: -28px;
+        width: 33%;
+        box-shadow: 0 10px 36px rgb(6 37 18 / 0.28);
+      }
+      .shot {
+        width: 100%;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+      }
+      .phone {
+        overflow: hidden;
+        border: 6px solid var(--deep);
+        border-radius: 26px;
+        background: var(--deep);
+      }
+      .phone img {
+        width: 100%;
+        border-radius: 20px;
+      }
+
+      .head {
+        display: grid;
+        gap: 12px;
+        margin-bottom: clamp(24px, 3.5vw, 40px);
+        color: var(--muted);
+      }
+      .head h2 {
+        color: var(--ink);
+      }
+      video {
+        width: 100%;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--ink);
+      }
+
+      .module + .module {
+        margin-top: clamp(52px, 7vw, 88px);
+        padding-top: clamp(40px, 5vw, 64px);
+        border-top: 1px solid var(--line);
+      }
+      .module > .words {
+        display: grid;
+        grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+        gap: 10px 48px;
+        margin-bottom: 28px;
+      }
+      .words p {
+        color: var(--muted);
+      }
+      .pics {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 28px;
+        align-items: start;
+      }
+      /* A phone beside a computer screen. */
+      .pics.pair {
+        grid-template-columns: minmax(0, 27fr) minmax(0, 73fr);
+      }
+      .paper {
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        background: #fff;
+      }
+      /* A printed page beside a computer screen. */
+      .pics.sheet {
+        grid-template-columns: minmax(0, 33fr) minmax(0, 67fr);
+      }
+      figcaption {
+        margin-top: 10px;
+        color: var(--muted);
+        font-size: 16px;
+      }
+
+      .care {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 36px 56px;
+      }
+      .care p {
+        margin-top: 8px;
+        color: var(--pale);
+      }
+      .ink .head h2 {
+        color: #fff;
+      }
+
+      .build {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 40px 56px;
+      }
+      .build ul {
+        display: grid;
+        gap: 8px;
+        margin-top: 18px;
+        padding-left: 20px;
+      }
+      pre {
+        overflow-x: auto;
+        margin-top: 22px;
+        padding: 18px 20px;
+        border-radius: 10px;
+        background: var(--ink);
+        color: #fff;
+        font: 15px/1.8 ui-monospace, 'Cascadia Code', Menlo, monospace;
+      }
+      footer {
+        padding-block: 26px;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 15px;
+      }
+
+      @media (max-width: 860px) {
+        .intro,
+        .module > .words,
+        .build {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      @media (max-width: 560px) {
+        /* The buttons under the title go there too. */
+        nav a:last-child {
+          display: none;
+        }
+        .pics,
+        .pics.pair,
+        .pics.sheet,
+        .care {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .pics .paper {
+          width: 80%;
+          margin-inline: auto;
+        }
+        .pics .phone {
+          width: 72%;
+          margin-inline: auto;
+        }
+        .hero {
+          background: linear-gradient(var(--ink) calc(100% - 60px), #fff 0);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to the content</a>
+    <header class="ink">
+      <div class="wrap">
+        <span class="brand"><img src="favicon.svg" alt="" width="40" height="40" />School Management</span>
+        <nav aria-label="On this page">
+          <a href="#demo">Demo</a>
+          <a href="#modules">Modules</a>
+          <a href="#built">How it is built</a>
+          <a href="https://github.com/kenyansa/school-management-system">Code</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="content">
+      <section class="hero ink">
+        <div class="wrap">
+          <div class="intro">
+            <h1>From a student's first textbook to their final certificate</h1>
+            <div>
+              <p>Records, books, marks, payments and clearance for a Kenyan secondary school, in one place.</p>
+              <p class="small">A portfolio project. The school and people shown are made up.</p>
+              <div class="actions">
+                <a class="button" href="#demo">Watch the demo</a>
+                <a class="button quiet" href="https://github.com/kenyansa/school-management-system">Read the code</a>
+              </div>
+            </div>
+          </div>
+          <div class="scene">
+            <img class="shot" src="images/student.webp" width="1600" height="1075" alt="A student's page, with a graph of their results since admission beside the average of the whole stream." />
+            <img class="paper" src="images/report-card.webp" width="1000" height="1414" alt="The same student's printed report card." />
+          </div>
+        </div>
+      </section>
+
+      <section class="band" id="demo">
+        <div class="wrap">
+          <div class="head">
+            <h2>Every module, in four minutes</h2>
+            <p>
+              Recorded in one go in a real browser, with captions and no sound. Six kinds of staff take part: teachers, a
+              librarian, finance, the clearance office, an administrator and the principal.
+            </p>
+          </div>
+          <video controls playsinline preload="none" width="1280" height="800" poster="images/poster.webp" aria-label="Demo of every module of School Management">
+            <source src="demo.webm" type="video/webm" />
+            <a href="demo.webm">Download the demo video</a>
+          </video>
+        </div>
+      </section>
+
+      <section class="band tint" id="modules">
+        <div class="wrap">
+          <article class="module">
+            <div class="words">
+              <h2>Students and classes</h2>
+              <p>One record for each student: classes, subjects, parents, consent, activities and results since admission. Add students one at a time or import a whole list. Each year, everyone moves up together.</p>
+            </div>
+            <div class="pics pair">
+              <figure class="phone">
+                <img src="images/phone-student.webp" width="780" height="1560" loading="lazy" alt="A student's results since admission on a phone, as a graph and a table." />
+              </figure>
+              <figure>
+                <img class="shot" src="images/setup.webp" width="1600" height="1075" loading="lazy" alt="School setup: the classes and subject groups of Grade 10, with the teacher of each." />
+                <figcaption>A student's progress on a phone, and who teaches what</figcaption>
+              </figure>
+            </div>
+          </article>
+
+          <article class="module">
+            <div class="words">
+              <h2>Textbooks and library</h2>
+              <p>Every copy has its own number and barcode label. A teacher gives books to a whole group at once, with a list to sign. The library desk lends by number, with limits and due dates.</p>
+            </div>
+            <div class="pics">
+              <figure>
+                <img class="shot" src="images/textbooks.webp" width="1600" height="1075" loading="lazy" alt="The English textbooks of Grade 11 East: each student with the number of their copy." />
+                <figcaption>Who has which copy, for one teacher's group</figcaption>
+              </figure>
+              <figure>
+                <img class="shot" src="images/library.webp" width="1600" height="1075" loading="lazy" alt="The library desk: a student's loans, and a form to take a book back." />
+                <figcaption>The library desk</figcaption>
+              </figure>
+            </div>
+          </article>
+
+          <article class="module">
+            <div class="words">
+              <h2>Exams and report cards</h2>
+              <p>Teachers type marks or paste them from a spreadsheet, and someone else approves them. Results can't be published while a mark or comment is missing. Grades can be CBC levels, letters or the school's own.</p>
+            </div>
+            <div class="pics sheet">
+              <figure>
+                <img class="paper" src="images/report-card.webp" width="1000" height="1414" loading="lazy" alt="A printed report card with marks, grades, a progress graph, comments and space for three signatures." />
+                <figcaption>One page for each student</figcaption>
+              </figure>
+              <figure>
+                <img class="shot" src="images/results.webp" width="1600" height="1075" loading="lazy" alt="The results of Grade 11: averages, highest, lowest and grades for each subject." />
+                <figcaption>How each subject and class did</figcaption>
+              </figure>
+            </div>
+          </article>
+
+          <article class="module">
+            <div class="words">
+              <h2>Charges and payments</h2>
+              <p>A lost or damaged book becomes a charge in shillings. Families pay by M-Pesa, bring a new copy, or ask for a waiver. A code typed in by hand counts only when a second person finds it on the statement.</p>
+            </div>
+            <div class="pics">
+              <figure>
+                <img class="shot" src="images/charges.webp" width="1600" height="1075" loading="lazy" alt="Charges for lost books, with one chosen to be paid by M-Pesa." />
+                <figcaption>Taking a payment</figcaption>
+              </figure>
+              <figure>
+                <img class="shot" src="images/debts.webp" width="1600" height="1075" loading="lazy" alt="Money owed, with each family's phone number and what was agreed." />
+                <figcaption>Who still owes, and what was agreed</figcaption>
+              </figure>
+            </div>
+          </article>
+
+          <article class="module">
+            <div class="words">
+              <h2>Clearance and certificates</h2>
+              <p>When students leave, their checklist fills itself in from the records. The office ticks its own items and prints the letter. Certificates are never held back over money, because Kenyan law forbids it.</p>
+            </div>
+            <div class="pics">
+              <figure>
+                <img class="shot" src="images/clearance.webp" width="1600" height="1075" loading="lazy" alt="The checklist of a student who is leaving: one lost book to pay for, one subject to check, and four office items." />
+                <figcaption>What one student still has to settle</figcaption>
+              </figure>
+              <figure>
+                <img class="shot" src="images/certificates.webp" width="1600" height="1075" loading="lazy" alt="Certificates received, with one collected." />
+                <figcaption>Certificates, and who collected them</figcaption>
+              </figure>
+            </div>
+          </article>
+
+          <article class="module">
+            <div class="words">
+              <h2>Staff and control</h2>
+              <p>An administrator invites staff. Teachers get their menus from the classes and subjects they are given. If a class teacher is away, a stand-in covers for them between two dates.</p>
+            </div>
+            <div class="pics">
+              <figure>
+                <img class="shot" src="images/home.webp" width="1600" height="1075" loading="lazy" alt="The principal's home page, with only the menus a principal needs." />
+                <figcaption>The principal's menus</figcaption>
+              </figure>
+              <figure>
+                <img class="shot" src="images/audit-log.webp" width="1600" height="1075" loading="lazy" alt="The audit log: when, who, and what they did." />
+                <figcaption>The audit log</figcaption>
+              </figure>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="band ink">
+        <div class="wrap">
+          <div class="head"><h2>Rules the school can rely on</h2></div>
+          <div class="care">
+            <div>
+              <h3>An empty mark is never a zero</h3>
+              <p>It stops publishing until someone enters a mark or a reason. Published results don't change: a correction makes a new version and keeps the old one.</p>
+            </div>
+            <div>
+              <h3>Nobody approves their own work</h3>
+              <p>Marks, waivers and payments typed in by hand always need a second person.</p>
+            </div>
+            <div>
+              <h3>Access follows the job</h3>
+              <p>A teacher sees the students they teach, and a class teacher sees their class. The server checks every request, whatever the screen shows.</p>
+            </div>
+            <div>
+              <h3>History stays as it was</h3>
+              <p>The database refuses to change or delete an entry in the audit log. Backups are encrypted, and one command restores the newest to check that it works.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="band" id="built">
+        <div class="wrap build">
+          <div>
+            <h2>How it is built</h2>
+            <ul>
+              <li>TypeScript throughout, with permissions, input rules and grading shared by the app and the API</li>
+              <li>React and Tailwind CSS</li>
+              <li>Express, Prisma and PostgreSQL</li>
+              <li>M-Pesa prompts through Safaricom's Daraja API. The video shows payments recorded by hand, which needs no keys</li>
+              <li>Report cards, receipts, letters and barcode labels as PDF</li>
+              <li>Two-factor login for staff who see sensitive records</li>
+              <li>API tests on a real database, and browser tests of the main journeys</li>
+            </ul>
+          </div>
+          <div>
+            <h2>Not built yet</h2>
+            <ul>
+              <li>Timetables</li>
+              <li>Logins for students and parents</li>
+              <li>A school fees account. Fees are only a tick at clearance</li>
+            </ul>
+            <h2 style="margin-top: 40px">Run it</h2>
+            <p style="margin-top: 12px">With Node.js 24 and PostgreSQL 16, and a made-up school to explore:</p>
+            <pre tabindex="0" role="region" aria-label="Commands to run it"><code>npm install
+cp .env.example .env
+npm run db:up
+npm run db:migrate
+npm run db:sample
+npm run dev</code></pre>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <div class="wrap"><p>Built by Justine Kenyansa.</p></div>
+    </footer>
+  </body>
+</html>
