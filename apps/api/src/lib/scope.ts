@@ -7,6 +7,12 @@ import { scopes, type Actor } from './route.ts';
 
 const nothing = { id: { in: [] as string[] } };
 
+/**
+ * Records covered by at least one filter. Use this, never a plain OR: Prisma skips an empty filter
+ * inside OR, but here an empty filter means everything.
+ */
+export const anyOf = <T extends object>(...filters: T[]) => (filters.some((f) => Object.keys(f).length === 0) ? {} : { OR: filters });
+
 /** The students a permission covers. */
 export function studentsFor(actor: Actor, permission: Permission): Prisma.StudentWhereInput {
   const held = scopes(actor, permission);

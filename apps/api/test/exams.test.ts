@@ -64,6 +64,15 @@ it('lets nobody approve marks they entered, and returns them with a reason', asy
   expect((await s.achieng.client.get(sheet(s.eastEnglish))).body).toMatchObject({ state: 'open', returnNote: 'Check Brian', canEdit: true });
 });
 
+it('shows the principal every mark sheet and comment, and a teacher only their own', async () => {
+  const sheets = async (who: Who) => (await who.client.get(`${API}/exams/${exam}`).expect(200)).body.sheets.map((x: any) => x.groupId).sort();
+  const all = [s.eastEnglish, s.westEnglish, s.elective].sort();
+  expect(await sheets(s.principal)).toEqual(all);
+  expect(await sheets(s.otieno)).toEqual([s.elective]);
+  const { body } = await s.principal.client.get(`${API}/exams/${exam}/comments?classId=${s.east}`).expect(200);
+  expect(body.map((r: any) => r.name)).toEqual(['Amina', 'Brian']);
+});
+
 it('M3, G1, G2, G9: publishes complete results and keeps them as they were', async () => {
   await ready();
   await comment(s.achieng, s.amina).expect(204);

@@ -6,7 +6,7 @@ import { sendCsv } from '../lib/csv.ts';
 import { db, isUniqueError, toDate, toDay, today, type Tx } from '../lib/db.ts';
 import { ApiError } from '../lib/errors.ts';
 import { can, route, scopes, type Actor } from '../lib/route.ts';
-import { groupsFor, studentsFor } from '../lib/scope.ts';
+import { anyOf, groupsFor, studentsFor } from '../lib/scope.ts';
 import { sendReportCards } from './report-card.ts';
 import { compute, examInclude, loadExam, published, reportsOf, type FullExam, type Report } from './results.ts';
 import { classLabel } from './school.ts';
@@ -92,7 +92,7 @@ export const examRoutes = [
   }),
   route('get', '/exams/:id', { access: ['results.read', 'exam.manage'] }, async ({ actor, id }) => {
     const exam = await loadExam(db, id());
-    const groups = await db.teachingGroup.findMany({ where: { streamId: exam.streamId, OR: [groupsFor(actor, 'marks.enter'), groupsFor(actor, 'marks.approve')] }, include: { subject: true, teacher: true, sheets: { where: { examId: exam.id } }, _count: { select: { members: true } } }, orderBy: { name: 'asc' } });
+    const groups = await db.teachingGroup.findMany({ where: { streamId: exam.streamId, ...anyOf(groupsFor(actor, 'marks.enter'), groupsFor(actor, 'marks.approve')) }, include: { subject: true, teacher: true, sheets: { where: { examId: exam.id } }, _count: { select: { members: true } } }, orderBy: { name: 'asc' } });
     const classes = await db.schoolClass.findMany({ where: { streamId: exam.streamId, ...(scopes(actor, 'report.print').includes('school') || can(actor, 'exam.manage') ? {} : { id: { in: actor.classIds } }) }, include: { stream: true }, orderBy: { name: 'asc' } });
     return {
       id: exam.id,
@@ -287,7 +287,7 @@ export const examRoutes = [
   route('get', '/exams/:id/comments', { access: ['comment.class', 'comment.principal'], query: z.object({ classId: z.uuid() }) }, async ({ actor, query, id }) => {
     const exam = await loadExam(db, id());
     const inClass = { classes: { some: { classId: query.classId, class: { streamId: exam.streamId } } } };
-    const allowed = { OR: [studentsFor(actor, 'comment.class'), studentsFor(actor, 'comment.principal')] };
+    const allowed = anyOf(studentsFor(actor, 'comment.class'), studentsFor(actor, 'comment.principal'));
     if (!(await db.schoolClass.count({ where: { id: query.classId, streamId: exam.streamId, ...(can(actor, 'comment.principal') ? {} : { AND: { id: { in: actor.classIds } } }) } }))) throw new ApiError(404, 'not_found');
     const [reports, comments] = await Promise.all([reportsOf(db, exam, { AND: [inClass, allowed] }), db.reportComment.findMany({ where: { examId: exam.id } })]);
     return reports.map(({ report: r }) => {

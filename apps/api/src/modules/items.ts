@@ -6,7 +6,7 @@ import { sendCsv } from '../lib/csv.ts';
 import { db, isUniqueError, toDate, toDay, today, type Tx } from '../lib/db.ts';
 import { ApiError } from '../lib/errors.ts';
 import { can, route, scopes, type Actor } from '../lib/route.ts';
-import { groupsFor, itemsFor } from '../lib/scope.ts';
+import { anyOf, groupsFor, itemsFor } from '../lib/scope.ts';
 import { sendBookList, sendLabels } from './book-print.ts';
 import { currentYear, getSettings } from './school.ts';
 import { inClass, summary } from './students.ts';
@@ -42,7 +42,7 @@ async function findTitle(actor: Actor, id: string) {
 }
 
 /** Whether someone may lend or take back this loan. */
-const lendable = (actor: Actor): Prisma.LoanWhereInput => ({ OR: [itemsFor(actor, 'textbook.lend'), itemsFor(actor, 'library.lend')] });
+const lendable = (actor: Actor): Prisma.LoanWhereInput => anyOf(itemsFor(actor, 'textbook.lend'), itemsFor(actor, 'library.lend'));
 
 async function findLoan(tx: Tx, actor: Actor, where: Prisma.LoanWhereInput) {
   const loan = await tx.loan.findFirst({ where: { AND: [where, lendable(actor)] }, include: { ...withCopy, student: true } });
@@ -188,7 +188,7 @@ export const itemRoutes = [
 
   // Textbooks
   route('get', '/groups', { access: ['textbook.lend', 'marks.enter'] }, async ({ actor }) => {
-    const groups = await db.teachingGroup.findMany({ where: { OR: [groupsFor(actor, 'textbook.lend'), groupsFor(actor, 'marks.enter')] }, include: { subject: true, teacher: true, stream: { include: { year: true } }, _count: { select: { members: true } } }, orderBy: [{ stream: { year: { year: 'desc' } } }, { name: 'asc' }] });
+    const groups = await db.teachingGroup.findMany({ where: anyOf(groupsFor(actor, 'textbook.lend'), groupsFor(actor, 'marks.enter')), include: { subject: true, teacher: true, stream: { include: { year: true } }, _count: { select: { members: true } } }, orderBy: [{ stream: { year: { year: 'desc' } } }, { name: 'asc' }] });
     return groups.map((g) => ({ id: g.id, name: g.name, subject: g.subject.name, subjectId: g.subjectId, streamId: g.streamId, teacher: g.teacher?.name ?? null, year: g.stream.year.year, size: g._count.members, mine: g.teacherId === actor.id }));
   }),
   route('get', '/groups/:id/books', { access: 'textbook.lend' }, async ({ actor, id }) => {
